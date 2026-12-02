@@ -1,0 +1,983 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Letters Studio · orangery.pro</title>
+<link rel="icon" href="https://orangery.pro/ORANGE.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:ital,wght@0,500;1,500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --char: #121417;
+  --char-light: #3a424c;
+  --muted: #5c6570;
+  --rust: #f07828;
+  --rust-light: #f48c42;
+  --rust-wash: #fff4ec;
+  --sage: #2f9e4f;
+  --sage-wash: #ecf7ef;
+  --red: #c2410c;
+  --stone: #f7f8fa;
+  --stone-deep: #e6e8eb;
+  --white: #ffffff;
+  --serif: "IBM Plex Serif", Georgia, serif;
+  --sans: "IBM Plex Sans", system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, monospace;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body { font-family: var(--sans); background: var(--stone); color: var(--char); font-size: 15px; line-height: 1.55; }
+button, input, textarea, select { font: inherit; color: inherit; }
+a { color: inherit; }
+[hidden] { display: none !important; }
+
+/* Buttons */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 4px; padding: 9px 14px; font-size: 13px; font-weight: 600; cursor: pointer; border: 1px solid rgba(18,20,23,.16); background: var(--white); text-decoration: none; transition: border-color .15s, background .15s, transform .15s; white-space: nowrap; }
+.btn:hover { border-color: var(--char); }
+.btn:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+.btn.primary { background: var(--rust); border-color: var(--rust); color: #fff; }
+.btn.primary:hover { background: var(--rust-light); border-color: var(--rust-light); }
+.btn.dark { background: var(--char); border-color: var(--char); color: #fff; }
+.btn.dark:hover { background: var(--char-light); }
+.btn.ghost { border-color: transparent; background: transparent; color: var(--muted); }
+.btn.ghost:hover { color: var(--char); background: var(--stone); }
+.btn.danger { color: var(--red); }
+.btn.danger:hover { border-color: var(--red); }
+.btn.sm { padding: 6px 10px; font-size: 12px; }
+
+.eyebrow { display: inline-flex; align-items: center; gap: 10px; font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--rust); }
+.eyebrow::before { content: ""; width: 22px; height: 1px; background: var(--rust); }
+
+/* Sign in */
+.signin { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+.signin-card { width: 100%; max-width: 400px; background: var(--white); border: 1px solid var(--stone-deep); border-radius: 8px; padding: 36px 32px; }
+.signin-card h1 { font-family: var(--serif); font-weight: 500; font-size: 30px; letter-spacing: -.03em; line-height: 1.15; margin: 12px 0 8px; }
+.signin-card p { color: var(--muted); margin-bottom: 22px; }
+.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+.brand img { width: 28px; height: 28px; }
+.brand-name { font-weight: 600; font-size: 16px; letter-spacing: -.02em; line-height: 1.05; }
+.brand-sub { font-size: 10px; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+
+.field { display: grid; gap: 6px; margin-bottom: 14px; }
+.field label { font-size: 12px; font-weight: 600; color: var(--char-light); }
+.field .hint { font-size: 12px; color: var(--muted); font-weight: 400; }
+.input { width: 100%; border: 1px solid var(--stone-deep); background: var(--white); border-radius: 4px; padding: 10px 12px; outline: none; transition: border-color .15s, box-shadow .15s; }
+.input:focus { border-color: var(--rust); box-shadow: 0 0 0 3px rgba(240,120,40,.14); }
+
+/* App shell */
+.app { display: grid; grid-template-columns: 220px minmax(0, 1fr); min-height: 100vh; }
+.side { background: var(--white); border-right: 1px solid var(--stone-deep); padding: 20px 14px; display: flex; flex-direction: column; gap: 22px; position: sticky; top: 0; height: 100vh; }
+.side .brand { padding: 0 6px; }
+.nav { display: grid; gap: 2px; }
+.nav button { display: flex; align-items: center; justify-content: space-between; text-align: left; border: 0; background: transparent; padding: 9px 10px; border-radius: 6px; font-size: 14px; color: var(--muted); cursor: pointer; }
+.nav button:hover { background: var(--stone); color: var(--char); }
+.nav button.active { background: var(--rust-wash); color: var(--char); font-weight: 600; }
+.nav .count { font-size: 12px; color: var(--muted); font-weight: 500; }
+.side-foot { margin-top: auto; display: grid; gap: 10px; font-size: 12px; color: var(--muted); padding: 0 6px; }
+.budget-bar { height: 4px; border-radius: 2px; background: var(--stone-deep); overflow: hidden; }
+.budget-bar span { display: block; height: 100%; background: var(--sage); }
+
+.main { padding: 28px 36px 60px; min-width: 0; }
+.page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-bottom: 22px; flex-wrap: wrap; }
+.page-head h1 { font-family: var(--serif); font-weight: 500; font-size: 32px; letter-spacing: -.03em; line-height: 1.1; margin-top: 8px; }
+.page-head .actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+.notice { border: 1px solid #f6d5bd; background: var(--rust-wash); border-radius: 6px; padding: 12px 14px; font-size: 13px; margin-bottom: 18px; color: var(--char-light); }
+.notice strong { color: var(--char); }
+
+/* Cards / lists */
+.card { background: var(--white); border: 1px solid var(--stone-deep); border-radius: 8px; }
+.letter-list { display: grid; gap: 10px; }
+.letter-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 18px; align-items: center; padding: 16px 18px; cursor: pointer; transition: border-color .15s, transform .15s; }
+.letter-row:hover { border-color: var(--char); transform: translateY(-1px); }
+.letter-row h3 { font-size: 16px; font-weight: 600; letter-spacing: -.01em; line-height: 1.35; }
+.letter-row p { font-size: 13px; color: var(--muted); margin-top: 2px; }
+.meta-line { display: flex; gap: 10px; align-items: center; font-size: 11px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+.pill { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 2px 9px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; background: var(--stone); color: var(--muted); }
+.pill.draft { background: var(--stone); color: var(--char-light); }
+.pill.sent, .pill.active { background: var(--sage-wash); color: var(--sage); }
+.pill.sending, .pill.pending { background: var(--rust-wash); color: var(--rust); }
+.pill.unsubscribed, .pill.bounced, .pill.complained { background: #f3f4f6; color: var(--muted); }
+.stats { display: flex; gap: 22px; }
+.stat { text-align: right; }
+.stat b { display: block; font-size: 18px; font-weight: 600; letter-spacing: -.02em; }
+.stat span { font-size: 11px; color: var(--muted); letter-spacing: .06em; text-transform: uppercase; }
+.empty { padding: 48px 24px; text-align: center; color: var(--muted); }
+.empty h3 { font-family: var(--serif); font-weight: 500; font-size: 22px; color: var(--char); margin-bottom: 6px; }
+
+/* Editor */
+.editor { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 20px; align-items: start; }
+.editor-pane { padding: 22px; display: grid; gap: 4px; }
+.title-input { border: 0; outline: none; resize: none; overflow: hidden; font-family: var(--serif); font-size: 28px; font-weight: 500; letter-spacing: -.02em; line-height: 1.2; padding: 4px 0; width: 100%; background: transparent; }
+.subtitle-input { border: 0; outline: none; resize: none; overflow: hidden; font-size: 16px; line-height: 1.5; color: var(--muted); padding: 4px 0 10px; width: 100%; background: transparent; }
+.title-input::placeholder, .subtitle-input::placeholder { color: #b6bcc4; }
+.toolbar { display: flex; gap: 4px; flex-wrap: wrap; border-top: 1px solid var(--stone-deep); border-bottom: 1px solid var(--stone-deep); padding: 8px 0; margin: 6px 0 10px; }
+.toolbar button { border: 1px solid transparent; background: transparent; border-radius: 4px; padding: 5px 9px; font-size: 12px; font-weight: 600; color: var(--char-light); cursor: pointer; }
+.toolbar button:hover { background: var(--stone); border-color: var(--stone-deep); }
+.toolbar .sep { width: 1px; background: var(--stone-deep); margin: 2px 4px; }
+.body-input { width: 100%; min-height: 520px; resize: vertical; border: 0; outline: none; font-family: var(--sans); font-size: 15.5px; line-height: 1.8; color: var(--char); background: transparent; tab-size: 2; }
+.editor-meta { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--stone-deep); }
+.toggle { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--char-light); cursor: pointer; }
+.save-state { font-size: 12px; color: var(--muted); }
+
+.preview-pane { position: sticky; top: 20px; overflow: hidden; }
+.preview-head { display: flex; justify-content: space-between; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--stone-deep); background: var(--white); }
+.preview-head .eyebrow { font-size: 10px; }
+.seg { display: inline-flex; border: 1px solid var(--stone-deep); border-radius: 4px; overflow: hidden; }
+.seg button { border: 0; background: var(--white); padding: 5px 10px; font-size: 12px; cursor: pointer; color: var(--muted); }
+.seg button.on { background: var(--char); color: #fff; }
+.preview-frame-wrap { background: var(--stone); display: flex; justify-content: center; height: calc(100vh - 150px); min-height: 520px; overflow: auto; }
+.preview-frame-wrap iframe { border: 0; width: 100%; height: 100%; background: var(--stone); transition: width .2s; }
+.preview-frame-wrap.mobile iframe { width: 390px; border-left: 1px solid var(--stone-deep); border-right: 1px solid var(--stone-deep); }
+
+.sent-banner { display: flex; gap: 24px; align-items: center; justify-content: space-between; padding: 16px 18px; margin-bottom: 16px; flex-wrap: wrap; }
+
+.cheats { margin-top: 14px; font-size: 12px; color: var(--muted); }
+.cheats summary { cursor: pointer; font-weight: 600; color: var(--char-light); }
+.cheats table { margin-top: 8px; border-collapse: collapse; width: 100%; }
+.cheats td { padding: 4px 6px; border-top: 1px solid var(--stone-deep); vertical-align: top; }
+.cheats code { font-family: var(--mono); font-size: 12px; color: var(--char); }
+
+/* Subscribers */
+.chips { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+.chip { border: 1px solid var(--stone-deep); background: var(--white); border-radius: 999px; padding: 5px 12px; font-size: 12px; font-weight: 600; cursor: pointer; color: var(--char-light); }
+.chip.on { background: var(--char); color: #fff; border-color: var(--char); }
+.chip b { font-weight: 600; margin-left: 4px; opacity: .7; }
+.table-wrap { overflow-x: auto; }
+table.subs { width: 100%; border-collapse: collapse; font-size: 13px; }
+table.subs th { text-align: left; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; padding: 10px 14px; border-bottom: 1px solid var(--stone-deep); }
+table.subs td { padding: 10px 14px; border-bottom: 1px solid var(--stone-deep); white-space: nowrap; }
+table.subs tr:last-child td { border-bottom: 0; }
+table.subs td.email { font-weight: 500; }
+.row-actions { display: flex; gap: 4px; justify-content: flex-end; }
+
+/* Modal */
+.modal-back { position: fixed; inset: 0; background: rgba(18,20,23,.45); display: grid; place-items: center; padding: 20px; z-index: 40; }
+.modal { background: var(--white); border-radius: 8px; width: 100%; max-width: 480px; padding: 28px; box-shadow: 0 20px 60px rgba(0,0,0,.18); }
+.modal h2 { font-family: var(--serif); font-weight: 500; font-size: 24px; letter-spacing: -.02em; margin: 8px 0 8px; }
+.modal p { color: var(--muted); margin-bottom: 14px; font-size: 14px; }
+.modal .actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+.checks { display: grid; gap: 6px; margin: 10px 0; font-size: 13px; }
+.checks div { display: flex; gap: 8px; }
+.ok { color: var(--sage); font-weight: 700; }
+.bad { color: var(--red); font-weight: 700; }
+
+.toast { position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%) translateY(20px); background: var(--char); color: #fff; padding: 10px 16px; border-radius: 6px; font-size: 13px; opacity: 0; transition: opacity .2s, transform .2s; z-index: 60; pointer-events: none; max-width: calc(100vw - 32px); }
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.toast.error { background: var(--red); }
+
+@media (max-width: 1100px) {
+  .editor { grid-template-columns: 1fr; }
+  .preview-pane { position: static; }
+  .preview-frame-wrap { height: 720px; }
+}
+@media (max-width: 760px) {
+  .app { grid-template-columns: 1fr; }
+  .side { position: static; height: auto; flex-direction: row; align-items: center; flex-wrap: wrap; gap: 12px; padding: 12px 16px; border-right: 0; border-bottom: 1px solid var(--stone-deep); }
+  .nav { grid-auto-flow: column; }
+  .side-foot { display: none; }
+  .main { padding: 20px 16px 48px; }
+  .letter-row { grid-template-columns: 1fr; }
+  .stats { justify-content: flex-start; }
+  .stat { text-align: left; }
+  .editor-meta { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<!-- Sign in -->
+<section class="signin" id="signin" hidden>
+  <form class="signin-card" id="signin-form">
+    <a class="brand" href="https://orangery.pro">
+      <img src="https://orangery.pro/ORANGE.png" alt="">
+      <span><div class="brand-name">orangery.pro</div><div class="brand-sub">Letters studio</div></span>
+    </a>
+    <h1>Welcome back.</h1>
+    <p>Enter your studio password to write and send letters.</p>
+    <div class="field">
+      <label for="token">Studio password</label>
+      <input class="input" id="token" type="password" autocomplete="current-password" required>
+    </div>
+    <button class="btn primary" type="submit" style="width:100%">Open the studio</button>
+    <p id="signin-error" style="color:var(--red);margin:12px 0 0;font-size:13px" hidden></p>
+  </form>
+</section>
+
+<!-- App -->
+<div class="app" id="app" hidden>
+  <aside class="side">
+    <a class="brand" href="https://orangery.pro" target="_blank" rel="noreferrer">
+      <img src="https://orangery.pro/ORANGE.png" alt="">
+      <span><div class="brand-name">orangery.pro</div><div class="brand-sub">Letters studio</div></span>
+    </a>
+    <nav class="nav">
+      <button data-view="letters" class="active">Letters <span class="count" id="nav-letters"></span></button>
+      <button data-view="subscribers">Subscribers <span class="count" id="nav-subs"></span></button>
+    </nav>
+    <div class="side-foot">
+      <div>
+        <div style="display:flex;justify-content:space-between"><span>Sent today</span><span id="budget-text">–</span></div>
+        <div class="budget-bar" style="margin-top:6px"><span id="budget-bar" style="width:0%"></span></div>
+      </div>
+      <a href="https://orangery.pro/letters.html" target="_blank" rel="noreferrer">View public archive ↗</a>
+      <button class="btn ghost sm" id="signout" style="justify-content:flex-start;padding-left:0">Sign out</button>
+    </div>
+  </aside>
+
+  <main class="main">
+    <div id="setup-notices"></div>
+
+    <!-- Letters list -->
+    <section id="view-letters">
+      <div class="page-head">
+        <div><span class="eyebrow">Leadership &amp; Team Dynamics</span><h1>Letters</h1></div>
+        <div class="actions"><button class="btn primary" id="new-letter">+ New letter</button></div>
+      </div>
+      <div class="letter-list" id="letter-list"></div>
+    </section>
+
+    <!-- Editor -->
+    <section id="view-editor" hidden>
+      <div class="page-head">
+        <div>
+          <button class="btn ghost sm" id="back-to-letters" style="padding-left:0">← All letters</button>
+          <div class="meta-line" style="margin-top:6px"><span class="pill" id="ed-status">Draft</span><span class="save-state" id="save-state"></span></div>
+        </div>
+        <div class="actions">
+          <button class="btn danger" id="delete-letter">Delete</button>
+          <button class="btn" id="test-letter">Send test</button>
+          <button class="btn" id="save-letter">Save</button>
+          <button class="btn primary" id="send-letter">Send to subscribers</button>
+        </div>
+      </div>
+
+      <div class="card sent-banner" id="sent-banner" hidden>
+        <div>
+          <div class="meta-line" style="margin:0 0 4px">Sent <span id="sent-when"></span></div>
+          <div style="font-size:13px;color:var(--muted)">Edits now only change the archive copy on orangery.pro.</div>
+        </div>
+        <div class="stats" id="sent-stats"></div>
+      </div>
+
+      <div class="editor">
+        <div class="card editor-pane">
+          <textarea class="title-input" id="ed-title" rows="1" placeholder="Letter title" maxlength="200"></textarea>
+          <textarea class="subtitle-input" id="ed-subtitle" rows="1" placeholder="Subtitle: one line that makes people want to read" maxlength="300"></textarea>
+          <div class="toolbar" id="toolbar">
+            <button type="button" data-insert="heading" title="Heading">H</button>
+            <button type="button" data-insert="bold" title="Bold"><b>B</b></button>
+            <button type="button" data-insert="italic" title="Italic"><i>I</i></button>
+            <button type="button" data-insert="link" title="Link">Link</button>
+            <span class="sep"></span>
+            <button type="button" data-insert="quote" title="Pull quote">“ Quote</button>
+            <button type="button" data-insert="list" title="List">• List</button>
+            <button type="button" data-insert="box" title="Shaded box">▢ Box</button>
+            <button type="button" data-insert="button" title="Call-to-action button">◉ Button</button>
+            <button type="button" data-insert="divider" title="Divider">— Divider</button>
+            <span class="sep"></span>
+            <button type="button" data-insert="chemistry" title="Insert the chemistry call offer">+ Chemistry call</button>
+            <button type="button" data-insert="team" title="Insert the orangery.team offer">+ Team coaching</button>
+          </div>
+          <textarea class="body-input" id="ed-body" spellcheck="true" placeholder="Start writing…"></textarea>
+          <div class="editor-meta">
+            <div class="field" style="margin:0">
+              <label for="ed-preheader">Inbox preview text <span class="hint">· the grey line after the subject</span></label>
+              <input class="input" id="ed-preheader" maxlength="200" placeholder="Defaults to the subtitle">
+            </div>
+            <div class="field" style="margin:0">
+              <label for="ed-slug">Web address <span class="hint">· orangery.pro/letter.html?slug=…</span></label>
+              <input class="input" id="ed-slug" maxlength="120">
+            </div>
+            <label class="toggle"><input type="checkbox" id="ed-public" checked> Show in the public archive on orangery.pro</label>
+          </div>
+          <details class="cheats">
+            <summary>Formatting cheat sheet</summary>
+            <table>
+              <tr><td><code>## Heading</code></td><td>Section heading</td></tr>
+              <tr><td><code>**bold**</code> · <code>*italic*</code></td><td>Emphasis</td></tr>
+              <tr><td><code>[words](https://…)</code></td><td>Link</td></tr>
+              <tr><td><code>&gt; A line worth remembering</code></td><td>Pull quote</td></tr>
+              <tr><td><code>- item</code> · <code>1. item</code></td><td>Lists</td></tr>
+              <tr><td><code>[[Book a call →](https://…)]</code></td><td>Orange button, on its own line</td></tr>
+              <tr><td><code>:::</code> … <code>:::</code></td><td>Shaded box (start a line with <code>###</code> inside for its title)</td></tr>
+              <tr><td><code>---</code></td><td>Divider</td></tr>
+            </table>
+          </details>
+        </div>
+
+        <div class="card preview-pane">
+          <div class="preview-head">
+            <span class="eyebrow">Email preview</span>
+            <div class="seg"><button class="on" data-size="desktop">Desktop</button><button data-size="mobile">Mobile</button></div>
+          </div>
+          <div class="preview-frame-wrap" id="preview-wrap"><iframe id="preview" title="Email preview" sandbox="allow-same-origin allow-popups"></iframe></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Subscribers -->
+    <section id="view-subscribers" hidden>
+      <div class="page-head">
+        <div><span class="eyebrow">Your list</span><h1>Subscribers</h1></div>
+        <div class="actions">
+          <button class="btn" id="import-btn">Import CSV</button>
+          <button class="btn" id="export-btn">Export CSV</button>
+        </div>
+      </div>
+      <div class="chips" id="status-chips"></div>
+      <div style="margin-bottom:14px;max-width:340px"><input class="input" id="sub-search" placeholder="Search email or name"></div>
+      <div class="card table-wrap"><table class="subs"><thead><tr><th>Email</th><th>Name</th><th>Status</th><th>Source</th><th>Joined</th><th></th></tr></thead><tbody id="sub-rows"></tbody></table></div>
+      <input type="file" id="import-file" accept=".csv,text/csv" hidden>
+    </section>
+  </main>
+</div>
+
+<div class="toast" id="toast"></div>
+<div id="modal-root"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  var TOKEN_KEY = "orangery-letters-token";
+  var CHEMISTRY_URL = "https://cal.com/lukehaythorpe/30min";
+  var TEAM_URL = "https://orangery.pro/orangery-team.html";
+
+  var NEW_LETTER_TEMPLATE = [
+    "Open with a moment your reader will recognise: a meeting, a conversation, a pattern. One or two short paragraphs.",
+    "",
+    "Name what it costs when nobody pays attention to it. Keep it human and specific.",
+    "",
+    "> One line worth remembering.",
+    "",
+    "Then the shift: what healthier leadership looks like here, and why it's within reach.",
+    "",
+    ":::",
+    "### Try this month",
+    "One small, practical thing to try this month. Something they could do on Tuesday.",
+    ":::",
+    "",
+    "---",
+    "",
+    "## Ready to grow your leadership?",
+    "",
+    "If you're leading people and want to do it with more clarity, courage and calm, coaching gives you the space to see your patterns honestly and practise something better. It starts with a free 30-minute chemistry call.",
+    "",
+    "[[Book a chemistry call →](" + CHEMISTRY_URL + ")]",
+    "",
+    "## Investing in your managers?",
+    "",
+    "Orangery partners with organisations that want their people leaders supported, not just promoted.",
+    "",
+    "[[Explore coaching for your team →](" + TEAM_URL + ")]",
+    "",
+    "With warmth,  ",
+    "Luke"
+  ].join("\n");
+
+  var SNIPPETS = {
+    chemistry: "\n## Ready to grow your leadership?\n\nIf you're leading people and want to do it with more clarity, courage and calm, coaching gives you the space to see your patterns honestly and practise something better. It starts with a free 30-minute chemistry call.\n\n[[Book a chemistry call →](" + CHEMISTRY_URL + ")]\n",
+    team: "\n## Investing in your managers?\n\nOrangery partners with organisations that want their people leaders supported, not just promoted.\n\n[[Explore coaching for your team →](" + TEAM_URL + ")]\n"
+  };
+
+  var state = {
+    token: "",
+    overview: null,
+    issues: [],
+    current: null,
+    dirty: false,
+    saving: false,
+    subFilter: "",
+    subscribers: []
+  };
+
+  // ── Utilities ──────────────────────────────────────────────────────────────
+  function $(id) { return document.getElementById(id); }
+  function esc(v) {
+    return String(v == null ? "" : v).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+  function fmtDate(iso, withTime) {
+    if (!iso) return "";
+    var d = new Date(iso);
+    if (isNaN(d)) return "";
+    var opts = { day: "numeric", month: "short", year: "numeric" };
+    if (withTime) { opts.hour = "numeric"; opts.minute = "2-digit"; }
+    return d.toLocaleDateString(undefined, opts);
+  }
+  function pct(n, d) { return d ? Math.round((n / d) * 100) + "%" : "–"; }
+  function store(key, value) {
+    try { if (value == null) localStorage.removeItem(key); else localStorage.setItem(key, value); } catch (e) {}
+  }
+  function load(key) { try { return localStorage.getItem(key) || ""; } catch (e) { return ""; } }
+
+  var toastTimer;
+  function toast(msg, isError) {
+    var t = $("toast");
+    t.textContent = msg;
+    t.className = "toast show" + (isError ? " error" : "");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.className = "toast"; }, 3200);
+  }
+
+  function api(path, opts) {
+    opts = opts || {};
+    var headers = { Authorization: "Bearer " + state.token };
+    if (opts.body !== undefined) headers["Content-Type"] = "application/json";
+    return fetch(path, {
+      method: opts.method || "GET",
+      headers: headers,
+      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined
+    }).then(function (res) {
+      if (res.status === 401) { signOut(); throw new Error("Please sign in again."); }
+      if (opts.raw) return res;
+      return res.json().catch(function () { return {}; }).then(function (data) {
+        if (!res.ok) throw new Error(data.error || "Something went wrong.");
+        return data;
+      });
+    });
+  }
+
+  // ── Modal ──────────────────────────────────────────────────────────────────
+  function modal(html, onMount) {
+    var root = $("modal-root");
+    root.innerHTML = '<div class="modal-back"><div class="modal" role="dialog" aria-modal="true">' + html + "</div></div>";
+    var back = root.firstChild;
+    function close() { root.innerHTML = ""; document.removeEventListener("keydown", onKey); }
+    function onKey(e) { if (e.key === "Escape") close(); }
+    document.addEventListener("keydown", onKey);
+    back.addEventListener("click", function (e) { if (e.target === back) close(); });
+    back.querySelectorAll("[data-close]").forEach(function (b) { b.addEventListener("click", close); });
+    if (onMount) onMount(back, close);
+    return close;
+  }
+
+  // ── Auth ───────────────────────────────────────────────────────────────────
+  function signOut() {
+    store(TOKEN_KEY, null);
+    state.token = "";
+    $("app").hidden = true;
+    $("signin").hidden = false;
+    $("token").value = "";
+  }
+
+  $("signin-form").addEventListener("submit", function (e) {
+    e.preventDefault();
+    state.token = $("token").value.trim();
+    $("signin-error").hidden = true;
+    api("/admin/overview").then(function (data) {
+      store(TOKEN_KEY, state.token);
+      start(data);
+    }).catch(function () {
+      $("signin-error").textContent = "That password didn't work.";
+      $("signin-error").hidden = false;
+      state.token = "";
+    });
+  });
+  $("signout").addEventListener("click", signOut);
+
+  // ── Overview / notices ─────────────────────────────────────────────────────
+  function renderOverview(data) {
+    state.overview = data;
+    var b = data.budget;
+    $("budget-text").textContent = b.used + " / " + b.limit;
+    $("budget-bar").style.width = Math.min(100, (b.used / b.limit) * 100) + "%";
+    $("nav-subs").textContent = data.subscribers.active || "";
+
+    var notes = [];
+    if (data.settings.dryRun) notes.push("<strong>Test mode is on.</strong> Emails are logged, not sent (DRY_RUN).");
+    if (!data.settings.resendKeySet) notes.push("<strong>Resend isn't connected yet.</strong> Add RESEND_API_KEY as a Worker secret to send email.");
+    if (!data.settings.mailingAddressSet) notes.push("<strong>Add your mailing address</strong> (MAILING_ADDRESS in wrangler.toml). Anti-spam law requires it in every newsletter, so sending stays locked until it's set.");
+    $("setup-notices").innerHTML = notes.map(function (n) { return '<div class="notice">' + n + "</div>"; }).join("");
+  }
+
+  function refreshOverview() {
+    return api("/admin/overview").then(renderOverview).catch(function () {});
+  }
+
+  // ── Views ──────────────────────────────────────────────────────────────────
+  function show(view) {
+    ["letters", "editor", "subscribers"].forEach(function (v) { $("view-" + v).hidden = v !== view; });
+    document.querySelectorAll(".nav button").forEach(function (b) {
+      b.classList.toggle("active", b.dataset.view === view || (view === "editor" && b.dataset.view === "letters"));
+    });
+    window.scrollTo(0, 0);
+  }
+
+  document.querySelectorAll(".nav button").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      if (!confirmLeave()) return;
+      if (btn.dataset.view === "letters") loadLetters();
+      if (btn.dataset.view === "subscribers") loadSubscribers();
+      show(btn.dataset.view);
+    });
+  });
+
+  function confirmLeave() {
+    if (!state.dirty) return true;
+    return window.confirm("You have unsaved changes. Leave without saving?");
+  }
+  window.addEventListener("beforeunload", function (e) { if (state.dirty) { e.preventDefault(); e.returnValue = ""; } });
+
+  // ── Letters list ───────────────────────────────────────────────────────────
+  function loadLetters() {
+    return api("/admin/issues").then(function (data) {
+      state.issues = data.issues || [];
+      $("nav-letters").textContent = state.issues.length || "";
+      renderLetters();
+    }).catch(function (e) { toast(e.message, true); });
+  }
+
+  function renderLetters() {
+    var list = $("letter-list");
+    if (!state.issues.length) {
+      list.innerHTML = '<div class="card empty"><h3>No letters yet</h3><p>Start your first one. It opens with the monthly format already laid out.</p><p style="margin-top:14px"><button class="btn primary" data-new>+ New letter</button></p></div>';
+      list.querySelector("[data-new]").addEventListener("click", newLetter);
+      return;
+    }
+    list.innerHTML = state.issues.map(function (issue) {
+      var s = issue.stats || null;
+      var statsHtml = s
+        ? '<div class="stats">' +
+            '<div class="stat"><b>' + s.sent + "</b><span>Sent</span></div>" +
+            '<div class="stat"><b>' + pct(s.opened, s.sent) + "</b><span>Opened</span></div>" +
+            '<div class="stat"><b>' + pct(s.clicked, s.sent) + "</b><span>Clicked</span></div>" +
+          "</div>"
+        : '<span class="save-state">Edited ' + esc(fmtDate(issue.updated_at)) + "</span>";
+      var when = issue.sent_at ? "Sent " + fmtDate(issue.sent_at) : "Created " + fmtDate(issue.created_at);
+      return '<div class="card letter-row" data-id="' + issue.id + '">' +
+        "<div>" +
+          '<div class="meta-line"><span class="pill ' + esc(issue.status) + '">' + esc(issue.status) + "</span>" + esc(when) +
+          (issue.status !== "draft" && !issue.public ? " · hidden from archive" : "") + "</div>" +
+          "<h3>" + esc(issue.title) + "</h3>" +
+          (issue.subtitle ? "<p>" + esc(issue.subtitle) + "</p>" : "") +
+        "</div>" + statsHtml + "</div>";
+    }).join("");
+    list.querySelectorAll(".letter-row").forEach(function (row) {
+      row.addEventListener("click", function () { openLetter(Number(row.dataset.id)); });
+    });
+  }
+
+  function newLetter() {
+    api("/admin/issues", { method: "POST", body: { title: "Untitled letter", body_md: NEW_LETTER_TEMPLATE } })
+      .then(function (data) { openEditor(data.issue); setTimeout(function () { $("ed-title").select(); }, 30); })
+      .catch(function (e) { toast(e.message, true); });
+  }
+  $("new-letter").addEventListener("click", newLetter);
+
+  function openLetter(id) {
+    api("/admin/issues/" + id).then(function (data) { openEditor(data.issue); }).catch(function (e) { toast(e.message, true); });
+  }
+
+  // ── Editor ─────────────────────────────────────────────────────────────────
+  function openEditor(issue) {
+    state.current = issue;
+    state.dirty = false;
+    $("ed-title").value = issue.title === "Untitled letter" ? "" : issue.title;
+    $("ed-subtitle").value = issue.subtitle || "";
+    $("ed-body").value = issue.body_md || "";
+    $("ed-preheader").value = issue.preheader || "";
+    $("ed-slug").value = issue.slug || "";
+    $("ed-public").checked = !!issue.public;
+    renderEditorState();
+    show("editor");
+    autoGrow($("ed-title"));
+    autoGrow($("ed-subtitle"));
+    schedulePreview(0);
+  }
+
+  function renderEditorState() {
+    var issue = state.current;
+    var isDraft = issue.status === "draft";
+    var status = $("ed-status");
+    status.textContent = issue.status;
+    status.className = "pill " + issue.status;
+    $("send-letter").hidden = !isDraft;
+    $("delete-letter").hidden = !isDraft;
+    $("test-letter").hidden = !isDraft;
+    $("ed-slug").disabled = !isDraft;
+    $("sent-banner").hidden = isDraft;
+    var subs = state.overview ? state.overview.subscribers.active : 0;
+    $("send-letter").textContent = "Send to " + subs + " subscriber" + (subs === 1 ? "" : "s");
+    if (!isDraft && issue.stats) {
+      var s = issue.stats;
+      $("sent-when").textContent = fmtDate(issue.sent_at, true);
+      $("sent-stats").innerHTML =
+        '<div class="stat"><b>' + s.sent + "</b><span>Delivered</span></div>" +
+        (s.waiting ? '<div class="stat"><b>' + s.waiting + "</b><span>Waiting</span></div>" : "") +
+        (s.failed ? '<div class="stat"><b style="color:var(--red)">' + s.failed + '</b><span>Failed <a href="#" id="retry-failed">retry</a></span></div>' : "") +
+        '<div class="stat"><b>' + pct(s.opened, s.sent) + "</b><span>Opened · " + s.opened + "</span></div>" +
+        '<div class="stat"><b>' + pct(s.clicked, s.sent) + "</b><span>Clicked · " + s.clicked + "</span></div>";
+      var retry = $("retry-failed");
+      if (retry) retry.addEventListener("click", function (e) { e.preventDefault(); retryFailed(); });
+    }
+    $("save-state").textContent = state.dirty ? "Unsaved changes" : (issue.updated_at ? "Saved " + fmtDate(issue.updated_at, true) : "");
+  }
+
+  function editorPayload() {
+    return {
+      title: $("ed-title").value.trim() || "Untitled letter",
+      subtitle: $("ed-subtitle").value.trim(),
+      preheader: $("ed-preheader").value.trim(),
+      body_md: $("ed-body").value,
+      slug: $("ed-slug").value.trim(),
+      public: $("ed-public").checked
+    };
+  }
+
+  function save(quiet) {
+    if (!state.current || state.saving) return Promise.resolve(state.current);
+    state.saving = true;
+    $("save-state").textContent = "Saving…";
+    return api("/admin/issues/" + state.current.id, { method: "PUT", body: editorPayload() })
+      .then(function (data) {
+        state.current = data.issue;
+        state.dirty = false;
+        if ($("ed-slug").value !== data.issue.slug) $("ed-slug").value = data.issue.slug;
+        renderEditorState();
+        if (!quiet) toast("Saved");
+        return data.issue;
+      })
+      .catch(function (e) { toast(e.message, true); $("save-state").textContent = "Couldn't save"; throw e; })
+      .finally(function () { state.saving = false; });
+  }
+  $("save-letter").addEventListener("click", function () { save(false); });
+
+  var autosaveTimer;
+  function markDirty() {
+    state.dirty = true;
+    $("save-state").textContent = "Unsaved changes";
+    clearTimeout(autosaveTimer);
+    autosaveTimer = setTimeout(function () { if (state.dirty) save(true); }, 4000);
+    schedulePreview(500);
+  }
+  ["ed-title", "ed-subtitle", "ed-body", "ed-preheader", "ed-slug"].forEach(function (id) { $(id).addEventListener("input", markDirty); });
+
+  function autoGrow(el) { el.style.height = "auto"; el.style.height = el.scrollHeight + "px"; }
+  ["ed-title", "ed-subtitle"].forEach(function (id) {
+    var el = $(id);
+    el.addEventListener("input", function () {
+      if (/\n/.test(el.value)) el.value = el.value.replace(/\s*\n\s*/g, " ");
+      autoGrow(el);
+    });
+    el.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); (id === "ed-title" ? $("ed-subtitle") : $("ed-body")).focus(); } });
+  });
+  $("ed-public").addEventListener("change", markDirty);
+
+  document.addEventListener("keydown", function (e) {
+    if ((e.metaKey || e.ctrlKey) && e.key === "s" && !$("view-editor").hidden) { e.preventDefault(); save(false); }
+  });
+
+  $("back-to-letters").addEventListener("click", function () {
+    var go = function () { loadLetters(); show("letters"); };
+    if (state.dirty) save(true).then(go).catch(function () {}); else go();
+  });
+
+  // Preview
+  var previewTimer;
+  var previewSeq = 0;
+  function schedulePreview(delay) {
+    clearTimeout(previewTimer);
+    previewTimer = setTimeout(renderPreview, delay);
+  }
+  function renderPreview() {
+    if (!state.current) return;
+    var seq = ++previewSeq;
+    var p = editorPayload();
+    p.sent_at = state.current.sent_at;
+    api("/admin/preview", { method: "POST", body: p }).then(function (data) {
+      if (seq !== previewSeq) return;
+      var frame = $("preview");
+      var scroll = frame.contentWindow ? frame.contentWindow.scrollY : 0;
+      frame.srcdoc = data.html.replace("<head>", '<head><base target="_blank">');
+      frame.onload = function () { try { frame.contentWindow.scrollTo(0, scroll); } catch (e) {} };
+    }).catch(function () {});
+  }
+  document.querySelectorAll(".seg button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      document.querySelectorAll(".seg button").forEach(function (x) { x.classList.toggle("on", x === b); });
+      $("preview-wrap").classList.toggle("mobile", b.dataset.size === "mobile");
+    });
+  });
+
+  // Toolbar
+  function surround(before, after, placeholder) {
+    var ta = $("ed-body");
+    var s = ta.selectionStart, e = ta.selectionEnd;
+    var selected = ta.value.slice(s, e) || placeholder;
+    ta.setRangeText(before + selected + after, s, e, "end");
+    if (!ta.value.slice(s, e).length) {
+      ta.selectionStart = s + before.length;
+      ta.selectionEnd = s + before.length + selected.length;
+    }
+    ta.focus();
+    markDirty();
+  }
+  function insertBlock(text) {
+    var ta = $("ed-body");
+    var s = ta.selectionStart;
+    var prefix = s > 0 && ta.value[s - 1] !== "\n" ? "\n\n" : (s > 1 && ta.value[s - 2] !== "\n" ? "\n" : "");
+    ta.setRangeText(prefix + text + "\n", s, ta.selectionEnd, "end");
+    ta.focus();
+    markDirty();
+  }
+  $("toolbar").addEventListener("click", function (e) {
+    var btn = e.target.closest("button[data-insert]");
+    if (!btn) return;
+    switch (btn.dataset.insert) {
+      case "heading": insertBlock("## Section heading"); break;
+      case "bold": surround("**", "**", "bold text"); break;
+      case "italic": surround("*", "*", "italic text"); break;
+      case "link": surround("[", "](https://)", "link text"); break;
+      case "quote": insertBlock("> A line worth remembering."); break;
+      case "list": insertBlock("- First point\n- Second point"); break;
+      case "box": insertBlock(":::\n### Try this month\nOne small, practical thing to try.\n:::"); break;
+      case "button": insertBlock("[[Button text →](https://)]"); break;
+      case "divider": insertBlock("---"); break;
+      case "chemistry": insertBlock(SNIPPETS.chemistry.trim()); break;
+      case "team": insertBlock(SNIPPETS.team.trim()); break;
+    }
+  });
+
+  // Delete
+  $("delete-letter").addEventListener("click", function () {
+    modal('<span class="eyebrow">Delete draft</span><h2>Delete this letter?</h2><p>This draft will be gone for good.</p>' +
+      '<div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" data-go>Delete</button></div>',
+      function (el, close) {
+        el.querySelector("[data-go]").addEventListener("click", function () {
+          api("/admin/issues/" + state.current.id, { method: "DELETE" }).then(function () {
+            state.dirty = false; close(); toast("Draft deleted"); loadLetters(); show("letters");
+          }).catch(function (e) { toast(e.message, true); });
+        });
+      });
+  });
+
+  // Test send
+  $("test-letter").addEventListener("click", function () {
+    var lastTo = load("orangery-letters-test-to") || (state.overview && state.overview.settings.replyTo) || "";
+    modal('<span class="eyebrow">Send a test</span><h2>See it in your inbox</h2><p>The test shows exactly what subscribers get, with "[Test]" in the subject.</p>' +
+      '<div class="field"><label for="test-to">Send to</label><input class="input" id="test-to" type="email" value="' + esc(lastTo) + '"></div>' +
+      '<div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" data-go>Send test</button></div>',
+      function (el, close) {
+        var go = el.querySelector("[data-go]");
+        el.querySelector("#test-to").focus();
+        go.addEventListener("click", function () {
+          var to = el.querySelector("#test-to").value.trim();
+          go.disabled = true; go.textContent = "Sending…";
+          save(true).then(function () {
+            return api("/admin/issues/" + state.current.id + "/test", { method: "POST", body: { to: to } });
+          }).then(function (data) {
+            store("orangery-letters-test-to", to);
+            close(); toast("Test sent to " + data.to); refreshOverview();
+          }).catch(function (e) { toast(e.message, true); go.disabled = false; go.textContent = "Send test"; });
+        });
+      });
+  });
+
+  // Send to everyone
+  $("send-letter").addEventListener("click", function () {
+    save(true).then(function () { return refreshOverview(); }).then(function () {
+      var o = state.overview;
+      var subs = o.subscribers.active;
+      var ready = o.settings.mailingAddressSet && o.settings.resendKeySet && subs > 0 && $("ed-title").value.trim();
+      var over = subs > o.budget.remaining;
+      var check = function (ok, text) { return "<div><span class=\"" + (ok ? "ok" : "bad") + "\">" + (ok ? "✓" : "✕") + "</span><span>" + text + "</span></div>"; };
+      modal('<span class="eyebrow">Send letter</span><h2>Send “' + esc($("ed-title").value.trim() || "Untitled") + '”?</h2>' +
+        "<p>This goes to every active subscriber and can't be undone.</p>" +
+        '<div class="checks">' +
+          check(!!$("ed-title").value.trim(), "Has a title (it's the email subject)") +
+          check(subs > 0, subs + " active subscriber" + (subs === 1 ? "" : "s")) +
+          check(o.settings.resendKeySet, "Resend connected" + (o.settings.dryRun ? " (test mode: nothing really sends)" : "")) +
+          check(o.settings.mailingAddressSet, "Mailing address in the footer") +
+        "</div>" +
+        (over ? '<p style="margin-top:10px">Resend\'s free plan allows ' + o.budget.limit + " emails a day. " + o.budget.remaining + " go now and the rest send automatically over the next day.</p>" : "") +
+        '<div class="actions"><button class="btn" data-close>Not yet</button><button class="btn primary" data-go' + (ready ? "" : " disabled") + ">Send now</button></div>",
+        function (el, close) {
+          var go = el.querySelector("[data-go]");
+          go.addEventListener("click", function () {
+            go.disabled = true; go.textContent = "Sending…";
+            api("/admin/issues/" + state.current.id + "/send", { method: "POST", body: {} }).then(function (data) {
+              close();
+              state.current = data.issue;
+              renderEditorState();
+              refreshOverview();
+              var s = data.summary || {};
+              toast(s.stoppedBy === "daily limit"
+                ? "Sent " + s.sent + " now. The rest go out automatically within a day."
+                : "Sent to " + data.issue.stats.sent + " subscribers");
+            }).catch(function (e) { toast(e.message, true); go.disabled = false; go.textContent = "Send now"; });
+          });
+        });
+    }).catch(function () {});
+  });
+
+  function retryFailed() {
+    api("/admin/issues/" + state.current.id + "/retry", { method: "POST", body: {} }).then(function (data) {
+      state.current = data.issue; renderEditorState(); toast("Retrying failed emails");
+    }).catch(function (e) { toast(e.message, true); });
+  }
+
+  // ── Subscribers ────────────────────────────────────────────────────────────
+  function loadSubscribers() {
+    var q = $("sub-search").value.trim();
+    var params = [];
+    if (state.subFilter) params.push("status=" + encodeURIComponent(state.subFilter));
+    if (q) params.push("q=" + encodeURIComponent(q));
+    refreshOverview().then(renderChips);
+    return api("/admin/subscribers" + (params.length ? "?" + params.join("&") : "")).then(function (data) {
+      state.subscribers = data.subscribers || [];
+      renderSubscribers();
+    }).catch(function (e) { toast(e.message, true); });
+  }
+
+  function renderChips() {
+    var c = state.overview ? state.overview.subscribers : {};
+    var all = Object.keys(c).reduce(function (a, k) { return a + (c[k] || 0); }, 0);
+    var items = [["", "All", all], ["active", "Active", c.active], ["pending", "Awaiting confirm", c.pending], ["unsubscribed", "Unsubscribed", c.unsubscribed]];
+    if (c.bounced) items.push(["bounced", "Bounced", c.bounced]);
+    if (c.complained) items.push(["complained", "Marked spam", c.complained]);
+    $("status-chips").innerHTML = items.map(function (it) {
+      return '<button class="chip' + (state.subFilter === it[0] ? " on" : "") + '" data-status="' + it[0] + '">' + it[1] + "<b>" + (it[2] || 0) + "</b></button>";
+    }).join("");
+    $("status-chips").querySelectorAll(".chip").forEach(function (chip) {
+      chip.addEventListener("click", function () { state.subFilter = chip.dataset.status; loadSubscribers(); });
+    });
+  }
+
+  function renderSubscribers() {
+    var rows = $("sub-rows");
+    if (!state.subscribers.length) {
+      rows.innerHTML = '<tr><td colspan="6" class="empty" style="white-space:normal">No subscribers here yet. Import your beehiiv list with <b>Import CSV</b>, or share the sign-up form on orangery.pro.</td></tr>';
+      return;
+    }
+    rows.innerHTML = state.subscribers.map(function (s) {
+      var toggle = s.status === "active"
+        ? '<button class="btn ghost sm" data-act="unsubscribe">Unsubscribe</button>'
+        : (s.status === "unsubscribed" ? '<button class="btn ghost sm" data-act="reactivate">Reactivate</button>' : "");
+      return '<tr data-id="' + s.id + '" data-email="' + esc(s.email) + '">' +
+        '<td class="email">' + esc(s.email) + "</td>" +
+        "<td>" + esc(s.name || "") + "</td>" +
+        '<td><span class="pill ' + esc(s.status) + '">' + esc(s.status === "pending" ? "awaiting confirm" : s.status) + "</span></td>" +
+        "<td>" + esc(s.source || "") + "</td>" +
+        "<td>" + esc(fmtDate(s.created_at)) + "</td>" +
+        '<td><div class="row-actions">' + toggle + '<button class="btn ghost sm danger" data-act="delete" title="Erase completely">Erase</button></div></td></tr>';
+    }).join("");
+  }
+
+  $("sub-rows").addEventListener("click", function (e) {
+    var btn = e.target.closest("button[data-act]");
+    if (!btn) return;
+    var tr = btn.closest("tr");
+    var id = tr.dataset.id, email = tr.dataset.email, act = btn.dataset.act;
+    if (act === "delete") {
+      modal('<span class="eyebrow">Erase subscriber</span><h2>Erase ' + esc(email) + "?</h2><p>This removes them and their history completely. Use it when someone asks to be forgotten. To simply stop emails, unsubscribe them instead.</p>" +
+        '<div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" data-go>Erase</button></div>', function (el, close) {
+        el.querySelector("[data-go]").addEventListener("click", function () {
+          api("/admin/subscribers/" + id, { method: "DELETE" }).then(function () { close(); toast("Erased"); loadSubscribers(); })
+            .catch(function (err) { toast(err.message, true); });
+        });
+      });
+      return;
+    }
+    if (act === "reactivate" && !window.confirm("Only reactivate " + email + " if they've asked to be added back. Continue?")) return;
+    api("/admin/subscribers/" + id, { method: "PATCH", body: { status: act === "unsubscribe" ? "unsubscribed" : "active" } })
+      .then(function () { toast(act === "unsubscribe" ? "Unsubscribed" : "Reactivated"); loadSubscribers(); })
+      .catch(function (err) { toast(err.message, true); });
+  });
+
+  var searchTimer;
+  $("sub-search").addEventListener("input", function () { clearTimeout(searchTimer); searchTimer = setTimeout(loadSubscribers, 300); });
+
+  $("export-btn").addEventListener("click", function () {
+    api("/admin/subscribers/export", { raw: true }).then(function (res) { return res.blob(); }).then(function (blob) {
+      var a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "orangery-subscribers-" + new Date().toISOString().slice(0, 10) + ".csv";
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
+    }).catch(function (e) { toast(e.message, true); });
+  });
+
+  // CSV import (e.g. a beehiiv subscriber export)
+  function parseCsv(text) {
+    var rows = [], row = [], field = "", inQuotes = false;
+    for (var i = 0; i < text.length; i++) {
+      var ch = text[i];
+      if (inQuotes) {
+        if (ch === '"') { if (text[i + 1] === '"') { field += '"'; i++; } else inQuotes = false; }
+        else field += ch;
+      } else if (ch === '"') inQuotes = true;
+      else if (ch === ",") { row.push(field); field = ""; }
+      else if (ch === "\n" || ch === "\r") {
+        if (ch === "\r" && text[i + 1] === "\n") i++;
+        row.push(field); rows.push(row); row = []; field = "";
+      } else field += ch;
+    }
+    if (field || row.length) { row.push(field); rows.push(row); }
+    return rows.filter(function (r) { return r.some(function (c) { return c.trim(); }); });
+  }
+
+  $("import-btn").addEventListener("click", function () { $("import-file").click(); });
+  $("import-file").addEventListener("change", function () {
+    var file = this.files[0];
+    this.value = "";
+    if (!file) return;
+    file.text().then(function (text) {
+      var rows = parseCsv(text.replace(/^﻿/, ""));
+      if (rows.length < 2) { toast("That file looks empty.", true); return; }
+      var head = rows[0].map(function (h) { return h.trim().toLowerCase(); });
+      var find = function (names) { for (var i = 0; i < head.length; i++) if (names.indexOf(head[i]) !== -1) return i; return -1; };
+      var emailCol = find(["email", "email address", "e-mail", "subscriber email"]);
+      if (emailCol === -1) { toast("Couldn't find an email column in that file.", true); return; }
+      var statusCol = find(["status", "subscription status"]);
+      var nameCol = find(["name", "first name", "first_name", "full name"]);
+      var dateCol = find(["created", "created_at", "subscribed", "subscribe date", "subscribed_at", "date"]);
+      var people = [], excluded = 0;
+      rows.slice(1).forEach(function (r) {
+        var email = (r[emailCol] || "").trim();
+        if (!email) return;
+        var status = statusCol >= 0 ? (r[statusCol] || "").trim().toLowerCase() : "active";
+        if (status && ["active", "subscribed", "validating"].indexOf(status) === -1) { excluded++; return; }
+        people.push({ email: email, name: nameCol >= 0 ? (r[nameCol] || "").trim() : "", created_at: dateCol >= 0 ? (r[dateCol] || "").trim() : "" });
+      });
+      modal('<span class="eyebrow">Import subscribers</span><h2>Import ' + people.length + " subscriber" + (people.length === 1 ? "" : "s") + "?</h2>" +
+        "<p>From <b>" + esc(file.name) + "</b>. They'll be added as active without a confirmation email, so only import people who already opted in to your newsletter (like your beehiiv list)." +
+        (excluded ? " " + excluded + " inactive or unsubscribed row" + (excluded === 1 ? " was" : "s were") + " left out." : "") +
+        " Anyone already here is skipped, including people who unsubscribed.</p>" +
+        '<div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" data-go' + (people.length ? "" : " disabled") + ">Import</button></div>",
+        function (el, close) {
+          var go = el.querySelector("[data-go]");
+          go.addEventListener("click", function () {
+            go.disabled = true; go.textContent = "Importing…";
+            api("/admin/subscribers/import", { method: "POST", body: { rows: people, source: "beehiiv import" } }).then(function (data) {
+              close();
+              toast("Imported " + data.added + (data.skipped ? " · " + data.skipped + " already here" : "") + (data.invalid ? " · " + data.invalid + " invalid" : ""));
+              loadSubscribers();
+            }).catch(function (e) { toast(e.message, true); go.disabled = false; go.textContent = "Import"; });
+          });
+        });
+    });
+  });
+
+  // ── Start ──────────────────────────────────────────────────────────────────
+  function start(overview) {
+    $("signin").hidden = true;
+    $("app").hidden = false;
+    renderOverview(overview);
+    loadLetters();
+    show("letters");
+  }
+
+  state.token = load(TOKEN_KEY);
+  if (state.token) {
+    api("/admin/overview").then(start).catch(function () { signOut(); });
+  } else {
+    $("signin").hidden = false;
+  }
+})();
+</script>
+</body>
+</html>

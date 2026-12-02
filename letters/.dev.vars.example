@@ -1,0 +1,14 @@
+# Copy to .dev.vars for local development. In production, set these with
+#   npx wrangler secret put NAME
+
+# Resend API key (https://resend.com/api-keys), with sending access.
+RESEND_API_KEY=re_...
+
+# Password for the studio. Make it long; anyone with it can email your list.
+ADMIN_TOKEN=choose-a-long-random-password
+
+# Optional: lets Resend tell the Worker about bounces and spam complaints.
+# RESEND_WEBHOOK_SECRET=whsec_...
+
+# Local testing only: log emails instead of sending them.
+# DRY_RUN=true

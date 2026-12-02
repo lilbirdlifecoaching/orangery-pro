@@ -1,0 +1,14 @@
+{
+  "name": "orangery-letters",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "db:migrate": "wrangler d1 migrations apply orangery-letters --remote",
+    "db:migrate:local": "wrangler d1 migrations apply orangery-letters --local"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

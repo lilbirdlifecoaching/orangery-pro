@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Relational Dynamics - orangery.pro</title>
 <meta name="orangery-worker-url" content="https://orangery-relational-dynamics.cwwq46sn7m.workers.dev">
+<meta name="orangery-letters-url" content="https://orangery-letters.cwwq46sn7m.workers.dev">
 <link rel="icon" href="ORANGE.png" type="image/png">
 <link rel="apple-touch-icon" href="ORANGE.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1012,7 +1013,7 @@ nav {
                 <input id="gate-email" name="email" type="email" autocomplete="email" required placeholder="you@company.com">
                 <button id="gate-submit" class="btn-primary" type="submit">Send the rest of this read</button>
               </form>
-              <p class="read-gate-note">Already on the list? Use the same email and the rest of this read will open.</p>
+              <p class="read-gate-note">The rest opens straight away. We'll also send a quick email to confirm your subscription. Already on the list? Use the same email.</p>
               <p id="gate-status" class="read-gate-status" role="status"></p>
             </div>
 
@@ -1322,10 +1323,12 @@ nav {
     gateSubmit.textContent = "Opening the rest...";
 
     try {
-      const response = await fetch(WORKER_URL.replace(/\/$/, "") + "/newsletter", {
+      const lettersMeta = document.querySelector('meta[name="orangery-letters-url"]');
+      const LETTERS_URL = ((lettersMeta && lettersMeta.content) || "").trim().replace(/\/$/, "");
+      const response = await fetch(LETTERS_URL + "/subscribe", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: email })
+        body: JSON.stringify({ email: email, source: "relational dynamics tool" })
       });
       const data = await response.json().catch(function () { return {}; });
       if (!response.ok) {
