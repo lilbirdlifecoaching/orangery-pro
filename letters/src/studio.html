@@ -101,6 +101,11 @@ a { color: inherit; }
 .pill.sent, .pill.active { background: var(--sage-wash); color: var(--sage); }
 .pill.sending, .pill.pending { background: var(--rust-wash); color: var(--rust); }
 .pill.scheduled { background: #eef3ff; color: #2f5bd3; }
+.pill.welcome { background: #fff4ec; color: #c25a12; }
+.letter-row.is-welcome { border-color: #f6d5bd; background: linear-gradient(0deg, #fffaf6, #fffaf6); }
+.welcome-banner { display: flex; gap: 16px; align-items: center; justify-content: space-between; padding: 14px 18px; margin-bottom: 16px; border-color: #f6d5bd; background: #fffaf6; flex-wrap: wrap; }
+.welcome-banner strong { font-size: 15px; }
+.welcome-banner span { font-size: 13px; color: var(--muted); }
 .schedule-banner { display: flex; gap: 16px; align-items: center; justify-content: space-between; padding: 14px 18px; margin-bottom: 16px; border-color: #c9d7fb; background: #f5f8ff; flex-wrap: wrap; }
 .schedule-banner strong { font-size: 15px; }
 .schedule-banner span { font-size: 13px; color: var(--muted); }
@@ -260,6 +265,11 @@ table.subs td.email { font-weight: 500; }
           <button class="btn" id="schedule-letter">Schedule</button>
           <button class="btn primary" id="send-letter">Send to subscribers</button>
         </div>
+      </div>
+
+      <div class="card welcome-banner" id="welcome-banner" hidden>
+        <div><strong>Your welcome email</strong><br><span id="welcome-info">Sent automatically to each new subscriber the moment they join.</span></div>
+        <button class="btn sm" id="welcome-existing" hidden></button>
       </div>
 
       <div class="card schedule-banner" id="schedule-banner" hidden>
@@ -571,7 +581,9 @@ table.subs td.email { font-weight: 500; }
       list.querySelector("[data-new]").addEventListener("click", newLetter);
       return;
     }
-    list.innerHTML = state.issues.map(function (issue) {
+    var ordered = state.issues.filter(function (i) { return i.status === "welcome"; })
+      .concat(state.issues.filter(function (i) { return i.status !== "welcome"; }));
+    list.innerHTML = ordered.map(function (issue) {
       var s = issue.stats || null;
       var statsHtml = s
         ? '<div class="stats">' +
@@ -580,9 +592,10 @@ table.subs td.email { font-weight: 500; }
             '<div class="stat"><b>' + pct(s.clicked, s.sent) + "</b><span>Clicked</span></div>" +
           "</div>"
         : '<span class="save-state">Edited ' + esc(fmtDate(issue.updated_at)) + "</span>";
-      var when = issue.status === "scheduled" ? "Sends " + fmtWhen(issue.scheduled_at)
+      var when = issue.status === "welcome" ? "Sent automatically to new subscribers"
+        : issue.status === "scheduled" ? "Sends " + fmtWhen(issue.scheduled_at)
         : issue.sent_at ? "Sent " + fmtDate(issue.sent_at) : "Created " + fmtDate(issue.created_at);
-      return '<div class="card letter-row" data-id="' + issue.id + '">' +
+      return '<div class="card letter-row' + (issue.status === "welcome" ? " is-welcome" : "") + '" data-id="' + issue.id + '">' +
         "<div>" +
           '<div class="meta-line"><span class="pill ' + esc(issue.status) + '">' + esc(issue.status) + "</span>" + esc(when) +
           (issue.status !== "draft" && !issue.public ? " · hidden from archive" : "") + "</div>" +
@@ -628,7 +641,8 @@ table.subs td.email { font-weight: 500; }
     var issue = state.current;
     var isScheduled = issue.status === "scheduled";
     var isDraft = issue.status === "draft";
-    var editable = isDraft || isScheduled;
+    var isWelcome = issue.status === "welcome";
+    var editable = isDraft || isScheduled || isWelcome;
     var status = $("ed-status");
     status.textContent = issue.status;
     status.className = "pill " + issue.status;
@@ -640,6 +654,16 @@ table.subs td.email { font-weight: 500; }
     $("ed-slug").disabled = !editable;
     $("sent-banner").hidden = editable;
     $("schedule-banner").hidden = !isScheduled;
+    $("welcome-banner").hidden = !isWelcome;
+    $("ed-slug").closest(".field").hidden = isWelcome;
+    $("ed-public").closest(".toggle").hidden = isWelcome;
+    if (isWelcome) {
+      var st = issue.stats || { sent: 0 };
+      $("welcome-info").textContent = "Sent automatically to each new subscriber the moment they join. Delivered to " + st.sent + " so far. Edits apply to everyone who joins from now on.";
+      var missing = issue.welcomeMissing || 0;
+      $("welcome-existing").hidden = !missing;
+      $("welcome-existing").textContent = "Send to " + missing + " current subscriber" + (missing === 1 ? "" : "s");
+    }
     if (isScheduled) $("schedule-when").textContent = "Scheduled for " + fmtWhen(issue.scheduled_at);
     var subs = state.overview ? state.overview.subscribers.active : 0;
     $("send-letter").textContent = "Send to " + subs + " subscriber" + (subs === 1 ? "" : "s");
@@ -675,6 +699,7 @@ table.subs td.email { font-weight: 500; }
     $("save-state").textContent = "Saving…";
     return api("/admin/issues/" + state.current.id, { method: "PUT", body: editorPayload() })
       .then(function (data) {
+        if (state.current && state.current.welcomeMissing != null) data.issue.welcomeMissing = state.current.welcomeMissing;
         state.current = data.issue;
         state.dirty = false;
         if ($("ed-slug").value !== data.issue.slug) $("ed-slug").value = data.issue.slug;
@@ -729,6 +754,7 @@ table.subs td.email { font-weight: 500; }
     var seq = ++previewSeq;
     var p = editorPayload();
     p.sent_at = state.current.sent_at;
+    p.status = state.current.status;
     api("/admin/preview", { method: "POST", body: p }).then(function (data) {
       if (seq !== previewSeq) return;
       var frame = $("preview");
@@ -886,6 +912,27 @@ table.subs td.email { font-weight: 500; }
     api("/admin/issues/" + state.current.id + "/unschedule", { method: "POST", body: {} })
       .then(function (data) { state.current = data.issue; renderEditorState(); toast("Unscheduled. It's a draft again."); })
       .catch(function (e) { toast(e.message, true); });
+  });
+
+  $("welcome-existing").addEventListener("click", function () {
+    var missing = state.current.welcomeMissing || 0;
+    save(true).then(function () {
+      modal('<span class="eyebrow">Welcome email</span><h2>Send it to your current subscribers?</h2>' +
+        "<p>It'll go to the " + missing + " active subscriber" + (missing === 1 ? "" : "s") + " who haven't had it yet. Anyone who's already received it is skipped, and new subscribers keep getting it automatically.</p>" +
+        '<div class="actions"><button class="btn" data-close>Not yet</button><button class="btn primary" data-go>Send now</button></div>',
+        function (el, close) {
+          var go = el.querySelector("[data-go]");
+          go.addEventListener("click", function () {
+            go.disabled = true; go.textContent = "Sending…";
+            api("/admin/issues/" + state.current.id + "/welcome-existing", { method: "POST", body: {} }).then(function () {
+              return api("/admin/issues/" + state.current.id);
+            }).then(function (data) {
+              close(); state.current = data.issue; renderEditorState(); refreshOverview();
+              toast("Welcome email sent to current subscribers");
+            }).catch(function (e) { toast(e.message, true); go.disabled = false; go.textContent = "Send now"; });
+          });
+        });
+    }).catch(function () {});
   });
 
   function retryFailed() {
