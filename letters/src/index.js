@@ -35,7 +35,7 @@ export default {
     try {
       if (path === "/ping") return json({ ok: true, service: "orangery-letters" }, 200, request, env);
       if (path === "/subscribe" && method === "POST") return await handleSubscribe(request, env);
-      if (path === "/confirm" && method === "GET") return await handleConfirm(url, env);
+      if (path === "/confirm" && method === "GET") return await handleConfirm(url, env, ctx);
       if (path === "/unsubscribe" && method === "GET") return await handleUnsubscribePage(url, env);
       if (path === "/unsubscribe" && method === "POST") return await handleUnsubscribe(request, url, env);
       if (path === "/letters" && method === "GET") return await handleListLetters(url, request, env);
@@ -50,7 +50,7 @@ export default {
       if (click && method === "GET") return await handleClick(click[1], Number(click[2]), env, ctx);
 
       if (path === "/webhooks/resend" && method === "POST") return await handleResendWebhook(request, env);
-      if (path === "/ingest" && method === "POST") return await handleIngest(request, env);
+      if (path === "/ingest" && method === "POST") return await handleIngest(request, env, ctx);
 
       if (path === "/studio" && method === "GET") {
         return new Response(studioHtml, {
@@ -342,7 +342,7 @@ async function findByToken(env, token) {
   return env.DB.prepare("SELECT * FROM subscribers WHERE token = ?").bind(token).first();
 }
 
-async function handleConfirm(url, env) {
+async function handleConfirm(url, env, ctx) {
   const sub = await findByToken(env, url.searchParams.get("t"));
   if (!sub) {
     return htmlPage(renderPage({
@@ -355,6 +355,7 @@ async function handleConfirm(url, env) {
   if (sub.status !== "active") {
     await env.DB.prepare("UPDATE subscribers SET status = 'active', confirmed_at = ?, unsubscribed_at = NULL WHERE id = ?")
       .bind(nowIso(), sub.id).run();
+    ctx.waitUntil(sendWelcome(env, [sub.id]));
   }
   return htmlPage(renderPage({
     eyebrow: "Subscribed",
@@ -539,7 +540,7 @@ function buildIssueTemplate(issue, env, links) {
   return renderEmail({
     issue,
     bodyHtml: body,
-    date: monthLabel(issue.sent_at),
+    date: issue.status === "welcome" ? "" : monthLabel(issue.sent_at),
     publicationName: publicationName(env),
     webUrl: issue.public ? letterUrl(env, issue.slug) : "",
     unsubscribeUrl: "%%UNSUB%%",
@@ -614,7 +615,7 @@ async function runScheduled(env) {
 
 // ── Ingest (5 Voices pipeline) ────────────────────────────────────────────────
 
-async function handleIngest(request, env) {
+async function handleIngest(request, env, ctx) {
   const given = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
   if (!env.INGEST_TOKEN || !given || !(await sameSecret(given, env.INGEST_TOKEN))) {
     return adminJson({ error: "Not authorised." }, 401);
@@ -623,6 +624,7 @@ async function handleIngest(request, env) {
   const people = Array.isArray(data.people) ? data.people.slice(0, 500) : [data];
   const source = clean(data.source, 60) || "5 Voices assessment";
   const outcome = { added: 0, already: 0, invalid: 0 };
+  const newIds = [];
   for (const person of people) {
     const email = clean(person && person.email, 254).toLowerCase();
     if (!EMAIL_RE.test(email)) { outcome.invalid++; continue; }
@@ -630,8 +632,9 @@ async function handleIngest(request, env) {
     const result = await env.DB.prepare(
       "INSERT OR IGNORE INTO subscribers (email, name, status, source, token, created_at, confirmed_at) VALUES (?, ?, 'active', ?, ?, ?, ?)"
     ).bind(email, clean(person.name, 80) || null, clean(person.source, 60) || source, randomHex(24), nowIso(), nowIso()).run();
-    if (result.meta && result.meta.changes) outcome.added++; else outcome.already++;
+    if (result.meta && result.meta.changes) { outcome.added++; newIds.push(result.meta.last_row_id); } else outcome.already++;
   }
+  if (newIds.length) ctx.waitUntil(sendWelcome(env, newIds));
   return adminJson({ ok: true, ...outcome });
 }
 
@@ -645,6 +648,49 @@ async function sameSecret(a, b) {
   let diff = 0;
   for (let i = 0; i < u.length; i++) diff |= u[i] ^ v[i];
   return diff === 0;
+}
+
+// ── Welcome email ─────────────────────────────────────────────────────────────
+// The welcome email is a letter with status 'welcome'. It never goes to the
+// whole list or the archive; each new subscriber gets it once, when they join.
+
+async function welcomeIssue(env) {
+  return env.DB.prepare("SELECT * FROM issues WHERE status = 'welcome' ORDER BY id LIMIT 1").first();
+}
+
+// Queues the welcome for these subscribers (or, with "all", every active
+// subscriber who hasn't had it) and sends what today's budget allows.
+async function queueWelcome(env, subscriberIds) {
+  const issue = await welcomeIssue(env);
+  if (!issue) return 0;
+  const links = [];
+  buildIssueTemplate(issue, env, links);
+  await env.DB.prepare("UPDATE issues SET links_json = ? WHERE id = ?").bind(JSON.stringify(links), issue.id).run();
+  const now = nowIso();
+  if (subscriberIds === "all") {
+    const r = await env.DB.prepare(
+      "INSERT OR IGNORE INTO deliveries (id, issue_id, subscriber_id, status, queued_at) " +
+      "SELECT lower(hex(randomblob(12))), ?, id, 'queued', ? FROM subscribers WHERE status = 'active'"
+    ).bind(issue.id, now).run();
+    return r.meta ? r.meta.changes : 0;
+  }
+  const ids = (subscriberIds || []).filter((n) => Number.isInteger(n));
+  if (!ids.length) return 0;
+  const statements = ids.map((sid) => env.DB.prepare(
+    "INSERT OR IGNORE INTO deliveries (id, issue_id, subscriber_id, status, queued_at) " +
+    "SELECT lower(hex(randomblob(12))), ?, id, 'queued', ? FROM subscribers WHERE id = ? AND status = 'active'"
+  ).bind(issue.id, now, sid));
+  const results = await env.DB.batch(statements);
+  return results.reduce((n, r) => n + ((r.meta && r.meta.changes) || 0), 0);
+}
+
+async function sendWelcome(env, subscriberIds) {
+  try {
+    const queued = await queueWelcome(env, subscriberIds);
+    if (queued) await processQueue(env);
+  } catch (error) {
+    console.error("Welcome email failed", error);
+  }
 }
 
 async function processQueue(env) {
@@ -852,17 +898,40 @@ async function handleAdmin(path, request, env, ctx) {
     return adminJson({ issue: await issueWithStats(env, result.meta.last_row_id) }, 201);
   }
 
-  const issueMatch = path.match(/^\/admin\/issues\/(\d+)(?:\/(test|send|retry|schedule|unschedule))?$/);
+  const issueMatch = path.match(/^\/admin\/issues\/(\d+)(?:\/(test|send|retry|schedule|unschedule|welcome-existing))?$/);
   if (issueMatch) {
     const id = Number(issueMatch[1]);
     const action = issueMatch[2] || "";
     const issue = await env.DB.prepare("SELECT * FROM issues WHERE id = ?").bind(id).first();
     if (!issue) return adminJson({ error: "Letter not found." }, 404);
 
-    if (!action && method === "GET") return adminJson({ issue: await issueWithStats(env, id) });
+    if (!action && method === "GET") {
+      const full = await issueWithStats(env, id);
+      if (issue.status === "welcome") {
+        const row = await env.DB.prepare(
+          "SELECT COUNT(*) AS n FROM subscribers s WHERE s.status = 'active' AND NOT EXISTS " +
+          "(SELECT 1 FROM deliveries d WHERE d.issue_id = ? AND d.subscriber_id = s.id)"
+        ).bind(id).first();
+        full.welcomeMissing = row ? row.n : 0;
+      }
+      return adminJson({ issue: full });
+    }
+
+    if (action === "welcome-existing" && method === "POST") {
+      if (issue.status !== "welcome") return adminJson({ error: "That isn't the welcome email." }, 400);
+      const problem = sendProblem(issue, env);
+      if (problem) return adminJson({ error: problem }, 400);
+      const queued = await queueWelcome(env, "all");
+      const summary = await processQueue(env);
+      return adminJson({ ok: true, queued, summary, issue: await issueWithStats(env, id) });
+    }
+
+    if (issue.status === "welcome" && (action === "send" || action === "schedule")) {
+      return adminJson({ error: "This is your welcome email. It goes to each new subscriber automatically." }, 400);
+    }
 
     if (!action && method === "PUT") {
-      const isDraft = issue.status === "draft" || issue.status === "scheduled";
+      const isDraft = issue.status === "draft" || issue.status === "scheduled" || issue.status === "welcome";
       // After sending, only the archive settings and typo-level text fixes are allowed.
       const title = body.title != null ? clean(body.title, 200) || issue.title : issue.title;
       const slug = isDraft && body.slug != null ? await uniqueSlug(env, body.slug || title, id) : issue.slug;
@@ -882,6 +951,7 @@ async function handleAdmin(path, request, env, ctx) {
     }
 
     if (!action && method === "DELETE") {
+      if (issue.status === "welcome") return adminJson({ error: "The welcome email can't be deleted, but you can edit it any time." }, 400);
       if (issue.status === "scheduled") return adminJson({ error: "Unschedule this letter before deleting it." }, 400);
       if (issue.status !== "draft") return adminJson({ error: "Sent letters can't be deleted. You can hide them from the archive instead." }, 400);
       await env.DB.prepare("DELETE FROM issues WHERE id = ?").bind(id).run();
@@ -951,7 +1021,8 @@ async function handleAdmin(path, request, env, ctx) {
       preheader: clean(body.preheader, 200),
       body_md: String(body.body_md || ""),
       slug: "preview",
-      public: 1,
+      status: body.status === "welcome" ? "welcome" : "draft",
+      public: body.status === "welcome" || body.public === false ? 0 : 1,
       sent_at: body.sent_at || nowIso()
     };
     const links = [];
