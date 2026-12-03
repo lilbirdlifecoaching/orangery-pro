@@ -13,7 +13,7 @@ fallthrough = true
 binding = "DB"
 database_name = "orangery-letters"
 # Replace with the id printed by `npx wrangler d1 create orangery-letters`.
-database_id = "REPLACE_WITH_DATABASE_ID"
+database_id = "8f70bd6f-d309-456a-8436-12b6353b364f"
 migrations_dir = "migrations"
 
 # Every hour, carry on sending any issue still queued
