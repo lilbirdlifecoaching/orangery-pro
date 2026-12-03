@@ -1,0 +1,36 @@
+name = "orangery-letters"
+main = "src/index.js"
+compatibility_date = "2026-05-26"
+keep_vars = true
+
+# The studio page is bundled into the Worker as text.
+[[rules]]
+type = "Text"
+globs = ["**/*.html"]
+fallthrough = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "orangery-letters"
+# Replace with the id printed by `npx wrangler d1 create orangery-letters`.
+database_id = "8f70bd6f-d309-456a-8436-12b6353b364f"
+migrations_dir = "migrations"
+
+# Every 10 minutes: send letters whose scheduled time has come, and carry on any
+# send still queued because it hit the daily cap.
+[triggers]
+crons = ["*/10 * * * *"]
+
+[vars]
+SITE_URL = "https://orangery.pro"
+PUBLICATION_NAME = "Leadership & Team Dynamics"
+FROM_EMAIL = "Luke at Orangery <letters@orangery.pro>"
+REPLY_TO = "lukehaythorpe@orangery.solutions"
+ALLOWED_ORIGINS = "https://orangery.pro,https://www.orangery.pro,https://lilbirdlifecoaching.github.io"
+# Resend's free plan allows 100 emails a day. Keep a little headroom.
+DAILY_SEND_LIMIT = "95"
+TRACK_OPENS = "true"
+TRACK_CLICKS = "true"
+# Required by anti-spam law (CAN-SPAM): a postal address in every newsletter footer.
+# A PO box or registered business address is fine. Sending is blocked until this is set.
+MAILING_ADDRESS = "Orangery, 1071 W Taylor St, San Jose, CA 95126"

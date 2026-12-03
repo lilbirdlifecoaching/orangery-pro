@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>orangery.pro - Leadership Coaching for New and Growing People Leaders</title>
 <meta name="orangery-worker-url" content="https://orangery-relational-dynamics.cwwq46sn7m.workers.dev">
+<meta name="orangery-letters-url" content="https://orangery-letters.cwwq46sn7m.workers.dev">
 <link rel="icon" href="ORANGE.png" type="image/png">
 <link rel="apple-touch-icon" href="ORANGE.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1177,6 +1178,21 @@ footer {
   max-width: 58ch;
 }
 
+/* Orangery Letters sign-up form */
+.letters-form { display: grid; gap: 10px; }
+.letters-form input[type="email"] { width: 100%; border-radius: 4px; padding: 12px 14px; font: 15px var(--font-body); border: 1px solid rgba(255,255,255,.22); background: rgba(255,255,255,.06); color: #fff; outline: none; transition: border-color .15s, background .15s; }
+.letters-form input[type="email"]::placeholder { color: rgba(255,255,255,.45); }
+.letters-form input[type="email"]:focus { border-color: var(--rust); background: rgba(255,255,255,.1); }
+.letters-form .btn-primary { width: 100%; justify-content: center; cursor: pointer; font-family: var(--font-body); }
+.letters-form .btn-primary:disabled { opacity: .6; cursor: wait; transform: none; }
+.letters-form .hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.letters-status { font-size: 13px; color: rgba(255,255,255,.75); }
+.letters-status:empty { display: none; }
+.letters-status.is-ok { color: #8fd6a3; }
+.letters-status.is-error { color: #ffb08a; }
+.writing-panel .letters-more { display: inline-block; margin-top: 16px; font-size: 13px; color: rgba(255,255,255,.7); text-decoration: none; }
+.writing-panel .letters-more:hover { color: #fff; }
+
 @media (max-width: 1080px) {
   .proof-item.featured {
     grid-column: auto;
@@ -1961,7 +1977,7 @@ footer {
       <p class="section-sub">Short essays on 5 Voices, team dynamics, and the moments that make leadership harder than the job description suggests.</p>
 
       <div class="writing-shell">
-        <div class="writing-list fade-up" id="writing-list">
+        <div class="writing-list fade-up" id="writing-list" data-letters-latest="4">
           <a class="writing-item" href="https://orangery-leadership.beehiiv.com/p/what-kind-of-confidence-does-your-leadership-carry" target="_blank" rel="noreferrer">
             <span class="writing-item-meta">Sep 10, 2026</span>
             <strong>What kind of confidence does your leadership carry?</strong>
@@ -1981,10 +1997,16 @@ footer {
         </div>
 
         <aside class="writing-panel fade-up">
-          <h3>Read the archive. Or get the next one by email.</h3>
-          <p>Leadership &amp; Team Dynamics is Luke's ongoing writing on influence, 5 Voices, and healthier team dynamics.</p>
-          <a class="btn-primary" href="https://orangery-leadership.beehiiv.com/" target="_blank" rel="noreferrer">Browse all articles -></a>
-          <a class="btn-secondary" href="https://orangery-leadership.beehiiv.com/" target="_blank" rel="noreferrer">Subscribe to the newsletter</a>
+          <h3>Get the next letter by email.</h3>
+          <p>A monthly letter from Luke on the human side of leadership: one honest essay and one practical thing to try. Free, and easy to leave.</p>
+          <form class="letters-form" data-letters-subscribe data-source="orangery.pro writing">
+            <label class="hp" aria-hidden="true">Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
+            <label for="writing-email" style="position:absolute;left:-9999px">Email address</label>
+            <input id="writing-email" type="email" name="email" autocomplete="email" required placeholder="you@company.com">
+            <button class="btn-primary" type="submit">Subscribe</button>
+            <p class="letters-status" data-letters-status role="status"></p>
+          </form>
+          <a class="letters-more" href="letters.html">Browse all letters →</a>
         </aside>
       </div>
     </div>
@@ -2023,6 +2045,7 @@ footer {
         <a href="#booking">Start</a>
         <a href="#faq">FAQ</a>
         <a href="#writing">Writing</a>
+        <a href="letters.html">Letters</a>
         <a href="orangery-team.html">orangery.team</a>
         <a href="https://orangery.solutions" target="_blank" rel="noreferrer">orangery.solutions</a>
       </div>
@@ -2030,6 +2053,7 @@ footer {
   </footer>
 </div>
 
+<script src="letters.js"></script>
 <script>
 const observers = document.querySelectorAll(".fade-up");
 
@@ -2044,47 +2068,6 @@ const fadeObserver = new IntersectionObserver((entries) => {
 
 observers.forEach((node) => fadeObserver.observe(node));
 
-(function loadLatestWriting() {
-  const list = document.getElementById("writing-list");
-  if (!list) return;
-
-  const workerMeta = document.querySelector('meta[name="orangery-worker-url"]');
-  const raw = (window.ORANGERY_WORKER_URL || (workerMeta ? workerMeta.content : "")).trim();
-  const workerUrl = raw && !/^https?:\/\//i.test(raw) ? "https://" + raw : raw;
-  if (!workerUrl) return;
-
-  function formatDate(iso) {
-    try {
-      const d = new Date(iso);
-      if (Number.isNaN(d.getTime())) return "";
-      return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
-    } catch (_) {
-      return "";
-    }
-  }
-
-  function escapeHtml(value) {
-    return String(value == null ? "" : value)
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
-  }
-
-  fetch(workerUrl.replace(/\/$/, "") + "/writing/latest?limit=4")
-    .then(function (res) { return res.json(); })
-    .then(function (data) {
-      if (!data || !data.ok || !Array.isArray(data.posts) || !data.posts.length) return;
-      list.innerHTML = data.posts.map(function (post) {
-        const meta = formatDate(post.publishedAt);
-        return '<a class="writing-item" href="' + escapeHtml(post.url) + '" target="_blank" rel="noreferrer">' +
-          (meta ? '<span class="writing-item-meta">' + escapeHtml(meta) + "</span>" : "") +
-          "<strong>" + escapeHtml(post.title) + "</strong>" +
-          "</a>";
-      }).join("");
-    })
-    .catch(function () { /* keep static fallback posts */ });
-})();
 </script>
 </body>
 </html>

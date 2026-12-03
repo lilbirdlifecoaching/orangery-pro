@@ -1,0 +1,269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Letters · Leadership &amp; Team Dynamics · orangery.pro</title>
+<meta name="description" content="A monthly letter from Luke Haythorpe on the human side of leadership: one honest essay and one practical thing to try. Free, one email a month.">
+<meta property="og:title" content="Leadership & Team Dynamics · a monthly letter from orangery.pro">
+<meta property="og:description" content="One honest essay on the human side of leadership, and one practical thing to try. Free, monthly.">
+<meta property="og:image" content="https://orangery.pro/ORANGE.png">
+<meta name="orangery-letters-url" content="https://orangery-letters.cwwq46sn7m.workers.dev">
+<meta name="orangery-worker-url" content="https://orangery-relational-dynamics.cwwq46sn7m.workers.dev">
+<link rel="icon" href="ORANGE.png" type="image/png">
+<link rel="apple-touch-icon" href="ORANGE.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:ital,wght@0,500;1,500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --char: #121417;
+  --char-light: #3a424c;
+  --sage: #2f9e4f;
+  --rust: #f07828;
+  --rust-light: #f48c42;
+  --off: #ffffff;
+  --stone: #f7f8fa;
+  --stone-deep: #e6e8eb;
+  --white: #ffffff;
+  --muted: #5c6570;
+  --font-display: "IBM Plex Serif", Georgia, serif;
+  --font-body: "IBM Plex Sans", system-ui, sans-serif;
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: var(--font-body); background: var(--off); color: var(--char); font-size: 16px; line-height: 1.6; }
+a { color: inherit; }
+img { display: block; max-width: 100%; }
+
+nav { position: sticky; top: 0; z-index: 50; background: rgba(255,255,255,.96); border-bottom: 1px solid var(--stone-deep); }
+.nav-inner { max-width: 1160px; margin: 0 auto; padding: 18px 48px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+.nav-brand { display: flex; align-items: center; gap: 12px; text-decoration: none; }
+.nav-brand img { width: 32px; height: 32px; }
+.nav-brand-copy { display: flex; flex-direction: column; line-height: 1.05; }
+.nav-brand-name { font-size: 18px; font-weight: 600; letter-spacing: -0.02em; }
+.nav-brand-sub { font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+.nav-links { display: flex; align-items: center; gap: 28px; list-style: none; }
+.nav-links a { text-decoration: none; font-size: 13px; color: var(--muted); transition: color .2s ease; }
+.nav-links a:hover, .nav-links a[aria-current] { color: var(--rust); }
+
+.section-inner { max-width: 1160px; margin: 0 auto; padding: 84px 48px; }
+.eyebrow { display: inline-flex; align-items: center; gap: 10px; font-size: 11px; font-weight: 600; letter-spacing: .14em; text-transform: uppercase; color: var(--rust); margin-bottom: 14px; }
+.eyebrow::before { content: ""; width: 22px; height: 1px; background: var(--rust); flex-shrink: 0; }
+
+.btn-primary, .btn-secondary { display: inline-flex; align-items: center; justify-content: center; gap: 10px; border-radius: 4px; padding: 12px 18px; text-decoration: none; font-size: 14px; font-weight: 600; transition: transform .15s ease, background .2s ease, border-color .2s ease; cursor: pointer; font-family: var(--font-body); }
+.btn-primary { background: var(--rust); color: #fff; border: 1px solid var(--rust); }
+.btn-primary:hover { background: var(--rust-light); border-color: var(--rust-light); transform: translateY(-1px); }
+.btn-primary:disabled { opacity: .6; cursor: wait; transform: none; }
+.btn-secondary { background: transparent; color: var(--char); border: 1px solid rgba(30,32,32,.18); }
+.btn-secondary:hover { border-color: var(--sage); transform: translateY(-1px); }
+
+/* Hero */
+.hero { background: var(--stone); border-bottom: 1px solid var(--stone-deep); }
+.hero .section-inner { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(320px, .9fr); gap: 56px; align-items: center; padding-top: 88px; padding-bottom: 88px; }
+.hero h1 { font-family: var(--font-display); font-weight: 500; font-size: clamp(38px, 5vw, 60px); line-height: 1.06; letter-spacing: -0.035em; margin-bottom: 20px; }
+.hero h1 em { font-style: italic; color: var(--rust); }
+.hero-sub { font-size: 18px; color: var(--muted); line-height: 1.75; max-width: 560px; }
+.promise { list-style: none; display: grid; gap: 10px; margin-top: 26px; }
+.promise li { display: flex; gap: 12px; align-items: baseline; font-size: 15px; color: var(--char-light); }
+.promise li::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--rust); flex-shrink: 0; transform: translateY(-2px); }
+
+.subscribe-card { background: var(--char); color: var(--off); border-radius: 8px; padding: 32px 30px; }
+.subscribe-card h2 { font-family: var(--font-display); font-weight: 500; font-size: 28px; letter-spacing: -0.03em; line-height: 1.15; margin-bottom: 10px; }
+.subscribe-card p { font-size: 14px; color: rgba(255,255,255,.68); line-height: 1.65; margin-bottom: 18px; }
+
+/* Sign-up form (shared look) */
+.letters-form { display: grid; gap: 10px; }
+.letters-form input[type="email"] { width: 100%; border-radius: 4px; padding: 12px 14px; font: 15px var(--font-body); border: 1px solid rgba(255,255,255,.22); background: rgba(255,255,255,.06); color: #fff; outline: none; transition: border-color .15s, background .15s; }
+.letters-form input[type="email"]::placeholder { color: rgba(255,255,255,.45); }
+.letters-form input[type="email"]:focus { border-color: var(--rust); background: rgba(255,255,255,.1); }
+.letters-form .btn-primary { width: 100%; }
+.letters-form .hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+.letters-status { font-size: 13px; color: rgba(255,255,255,.75); }
+.letters-status:empty { display: none; }
+.letters-status.is-ok { color: #8fd6a3; }
+.letters-status.is-error { color: #ffb08a; }
+.letters-fine { font-size: 12px; color: rgba(255,255,255,.5); }
+
+/* Archive list */
+.archive-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 20px; margin-bottom: 30px; flex-wrap: wrap; }
+.archive-head h2 { font-family: var(--font-display); font-weight: 500; font-size: clamp(30px, 4vw, 44px); letter-spacing: -0.03em; line-height: 1.12; }
+.archive-head p { color: var(--muted); max-width: 440px; font-size: 15px; }
+.archive { display: grid; gap: 14px; }
+.letter-card { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; gap: 28px; align-items: baseline; text-decoration: none; padding: 26px 28px; border: 1px solid var(--stone-deep); border-radius: 8px; background: var(--white); transition: border-color .2s ease, transform .2s ease; }
+.letter-card:hover { border-color: var(--char); transform: translateY(-1px); }
+.letter-card time { font-size: 11px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--rust); }
+.letter-card h3 { font-family: var(--font-display); font-weight: 500; font-size: 24px; letter-spacing: -0.02em; line-height: 1.2; margin-bottom: 6px; }
+.letter-card p { font-size: 15px; color: var(--muted); line-height: 1.6; }
+.letter-card .arrow { font-size: 14px; color: var(--muted); white-space: nowrap; }
+.letter-card:hover .arrow { color: var(--rust); }
+.archive-empty { padding: 40px 28px; border: 1px dashed var(--stone-deep); border-radius: 8px; color: var(--muted); text-align: center; }
+.skeleton { height: 108px; border-radius: 8px; background: linear-gradient(90deg, var(--stone) 0%, #eef0f3 50%, var(--stone) 100%); background-size: 200% 100%; animation: shimmer 1.4s infinite; }
+@keyframes shimmer { to { background-position: -200% 0; } }
+
+/* CTA band + footer */
+.cta-band { background: var(--stone); border-top: 1px solid var(--stone-deep); }
+.cta-box { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 32px; align-items: center; }
+.cta-box h2 { font-family: var(--font-display); font-weight: 500; font-size: clamp(26px, 3.4vw, 38px); letter-spacing: -0.03em; line-height: 1.15; margin-bottom: 10px; }
+.cta-box h2 em { font-style: italic; color: var(--rust); }
+.cta-box p { color: var(--muted); max-width: 620px; }
+.cta-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+
+footer { background: #171919; border-top: 1px solid rgba(255,255,255,.06); }
+.footer-inner { max-width: 1160px; margin: 0 auto; padding: 28px 48px 36px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+.footer-brand { display: flex; align-items: center; gap: 12px; }
+.footer-brand img { width: 32px; height: 32px; }
+.footer-brand-copy strong { display: block; font-size: 16px; font-weight: 600; letter-spacing: -0.02em; color: var(--off); }
+.footer-brand-copy span, .footer-links, .footer-links a { font-size: 12px; color: rgba(243,240,232,.46); }
+.footer-links { display: flex; flex-wrap: wrap; gap: 16px; }
+.footer-links a { text-decoration: none; transition: color .2s ease; }
+.footer-links a:hover { color: rgba(243,240,232,.9); }
+
+@media (max-width: 980px) {
+  .hero .section-inner { grid-template-columns: 1fr; gap: 36px; }
+  .letter-card { grid-template-columns: 1fr; gap: 8px; }
+  .letter-card .arrow { display: none; }
+  .cta-box { grid-template-columns: 1fr; }
+}
+@media (max-width: 840px) {
+  .nav-inner, .section-inner, .footer-inner { padding-left: 24px; padding-right: 24px; }
+  .section-inner { padding-top: 60px; padding-bottom: 60px; }
+  .nav-inner { flex-direction: column; align-items: flex-start; }
+  .nav-links { flex-wrap: wrap; gap: 14px 18px; }
+  .footer-inner { flex-direction: column; align-items: flex-start; }
+  .letter-card { padding: 22px 20px; }
+}
+</style>
+</head>
+<body>
+  <nav>
+    <div class="nav-inner">
+      <a class="nav-brand" href="orangery-pro.html">
+        <img src="ORANGE.png" alt="orangery.pro">
+        <span class="nav-brand-copy">
+          <span class="nav-brand-name">orangery.pro</span>
+          <span class="nav-brand-sub">Leadership coaching</span>
+        </span>
+      </a>
+      <ul class="nav-links">
+        <li><a href="orangery-pro.html#offer">Offer</a></li>
+        <li><a href="orangery-pro.html#proof">Proof</a></li>
+        <li><a href="letters.html" aria-current="page">Letters</a></li>
+        <li><a href="orangery-team.html">Teams</a></li>
+        <li><a href="https://cal.com/lukehaythorpe/30min">Book a call</a></li>
+      </ul>
+    </div>
+  </nav>
+
+  <header class="hero" id="subscribe">
+    <div class="section-inner">
+      <div>
+        <span class="eyebrow">Leadership &amp; Team Dynamics</span>
+        <h1>A monthly letter on the <em>human side</em> of leadership.</h1>
+        <p class="hero-sub">Honest, practical writing for people leaders who want to grow in emotional and relational intelligence, from Luke Haythorpe at orangery.pro.</p>
+        <ul class="promise">
+          <li>One essay a month on the moments that make leadership harder than the job description suggests</li>
+          <li>One small, practical thing to try before the next one</li>
+          <li>No fluff, no spam, and easy to leave whenever you like</li>
+        </ul>
+      </div>
+      <aside class="subscribe-card">
+        <h2>Get the next letter.</h2>
+        <p>Free, once a month, straight to your inbox.</p>
+        <form class="letters-form" data-letters-subscribe data-source="letters page">
+          <label class="hp" aria-hidden="true">Leave this empty <input type="text" name="website" tabindex="-1" autocomplete="off"></label>
+          <label for="hero-email" style="position:absolute;left:-9999px">Email address</label>
+          <input id="hero-email" type="email" name="email" autocomplete="email" required placeholder="you@company.com">
+          <button class="btn-primary" type="submit">Subscribe</button>
+          <p class="letters-status" data-letters-status role="status"></p>
+          <p class="letters-fine">We'll send a quick email to confirm it's you.</p>
+        </form>
+      </aside>
+    </div>
+  </header>
+
+  <main>
+    <section class="section-inner" aria-labelledby="archive-title">
+      <div class="archive-head">
+        <div>
+          <span class="eyebrow">The archive</span>
+          <h2 id="archive-title">Every letter so far</h2>
+        </div>
+        <p>Start anywhere. Each one stands on its own.</p>
+      </div>
+      <div class="archive" id="archive" aria-live="polite">
+        <div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>
+      </div>
+    </section>
+  </main>
+
+  <section class="cta-band">
+    <div class="section-inner">
+      <div class="cta-box">
+        <div>
+          <span class="eyebrow">When reading isn't enough</span>
+          <h2>You do not need to figure out people leadership <em>by yourself.</em></h2>
+          <p>Coaching gives you a space to see your patterns honestly and practise something better. It starts with a free 30-minute chemistry call.</p>
+        </div>
+        <div class="cta-actions">
+          <a class="btn-primary" href="https://cal.com/lukehaythorpe/30min">Book a chemistry call →</a>
+          <a class="btn-secondary" href="orangery-team.html">Coaching for your team</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <img src="ORANGE.png" alt="orangery.pro">
+        <div class="footer-brand-copy">
+          <strong>orangery.pro</strong>
+          <span>Leadership coaching inside the Orangery ecosystem</span>
+        </div>
+      </div>
+      <div class="footer-links">
+        <a href="orangery-pro.html">Home</a>
+        <a href="letters.html">Letters</a>
+        <a href="relationship-dynamic-orangery.html">Free tool</a>
+        <a href="orangery-team.html">orangery.team</a>
+        <a href="https://orangery.solutions" target="_blank" rel="noreferrer">orangery.solutions</a>
+      </div>
+    </div>
+  </footer>
+
+<script src="letters.js"></script>
+<script>
+(function () {
+  var L = window.OrangeryLetters;
+  var archive = document.getElementById("archive");
+
+  // Shown if the archive can't load, so earlier writing is always reachable.
+  var FALLBACK = [
+    { title: "Inspiration isn't enough to grow your leadership", url: "https://orangery-leadership.beehiiv.com/p/inspiration-isn-t-enough-to-grow-your-leadership", sentAt: "2026-09-21", external: true },
+    { title: "What kind of confidence does your leadership carry?", url: "https://orangery-leadership.beehiiv.com/p/what-kind-of-confidence-does-your-leadership-carry", sentAt: "2026-09-10", external: true },
+    { title: "The Room Reads You Before You Speak", url: "https://orangery-leadership.beehiiv.com/p/the-room-reads-you-before-you-speak", sentAt: "2026-09-02", external: true },
+    { title: "When You're Not a Pioneer", url: "https://orangery-leadership.beehiiv.com/p/when-you-re-not-a-pioneer", sentAt: "2026-08-12", external: true },
+    { title: "The Nurturer's Dilemma", url: "https://orangery-leadership.beehiiv.com/p/the-nurturer-s-dilemma", sentAt: "2026-08-04", external: true }
+  ];
+
+  function render(items) {
+    if (!items.length) {
+      archive.innerHTML = '<div class="archive-empty">The first letter is on its way. Subscribe above and it\'ll land in your inbox.</div>';
+      return;
+    }
+    archive.innerHTML = items.map(function (item) {
+      var target = item.external ? ' target="_blank" rel="noreferrer"' : "";
+      return '<a class="letter-card" href="' + L.escapeHtml(item.url) + '"' + target + ">" +
+        '<time datetime="' + L.escapeHtml(item.sentAt) + '">' + L.escapeHtml(L.formatDate(item.sentAt)) + "</time>" +
+        "<div><h3>" + L.escapeHtml(item.title) + "</h3>" +
+        (item.excerpt || item.subtitle ? "<p>" + L.escapeHtml(item.subtitle || item.excerpt) + "</p>" : "") + "</div>" +
+        '<span class="arrow">Read →</span></a>';
+    }).join("");
+  }
+
+  L.all(100).then(function (items) { render(items.length ? items : FALLBACK); })
+    .catch(function () { render(FALLBACK); });
+})();
+</script>
+</body>
+</html>

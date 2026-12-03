@@ -8,7 +8,9 @@ Static site for `orangery.pro`, focused on leadership coaching for people steppi
 - `orangery-pro.html` - main landing page
 - `relationship-dynamic-orangery.html` - native relational dynamics tool frontend
 - `ORANGE.png` - shared brand icon
-- `worker/` - Cloudflare Worker for the relational dynamics AI endpoint
+- `worker/` - Cloudflare Worker for the relational dynamics AI endpoint and proposals
+- `letters/` - Cloudflare Worker + database for the Orangery Letters newsletter (see `letters/README.md`)
+- `letters.html`, `letter.html`, `letters.js` - public newsletter archive, single letter page, and shared sign-up script
 
 ## How the site works
 
