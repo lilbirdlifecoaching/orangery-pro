@@ -5,6 +5,8 @@
  * emails and adds each person to the Orangery Letters list. Each email is
  * labelled "Added to Orangery Letters" once handled, so nobody is added twice.
  * People who have unsubscribed are never re-added (the Worker checks).
+ * Each person's voice order is sent too, so their welcome email can include a
+ * short synopsis of their results.
  *
  * Setup (once):
  *   1. Project Settings (gear icon) → Script properties → Add property:
@@ -12,6 +14,10 @@
  *   2. Back in the Editor, pick "setup" in the function menu and click Run.
  *      Approve the permissions Google asks for (Gmail + connect to an external service).
  * After that it runs by itself every 15 minutes.
+ *
+ * Once, after updating this script: pick "backfillVoiceOrders" and click Run.
+ * It records the voice order for people already on the list. It never adds
+ * anyone or sends any email.
  */
 
 var LETTERS_URL = 'https://orangery-letters.cwwq46sn7m.workers.dev/ingest';
@@ -78,7 +84,56 @@ function parseCompletion_(message) {
     var subject = message.getSubject().match(/Completion for (.+)$/i);
     name = subject ? subject[1].trim() : '';
   }
-  return email ? { email: email.toLowerCase(), name: name } : null;
+  return email ? { email: email.toLowerCase(), name: name, voiceOrder: voiceOrder_(body) } : null;
+}
+
+// Records voice orders for everyone already on the list, from all past
+// GiANT emails (labelled or not). Adds no one and sends nothing.
+function backfillVoiceOrders() {
+  var query = 'from:no-reply@mail.giantos.com subject:"Assessment Completion"';
+  var people = [];
+  var seen = {};
+  for (var start = 0; start < 500; start += 100) {
+    var threads = GmailApp.search(query, start, 100);
+    if (!threads.length) break;
+    threads.forEach(function (thread) {
+      thread.getMessages().forEach(function (message) {
+        var person = parseCompletion_(message);
+        if (person && person.voiceOrder && !seen[person.email]) {
+          seen[person.email] = true;
+          people.push(person);
+        }
+      });
+    });
+  }
+  if (!people.length) { Logger.log('No voice orders found in GiANT emails.'); return; }
+  var response = UrlFetchApp.fetch(LETTERS_URL, {
+    method: 'post',
+    contentType: 'application/json',
+    headers: { Authorization: 'Bearer ' + token_() },
+    payload: JSON.stringify({ people: people, updateOnly: true }),
+    muteHttpExceptions: true
+  });
+  Logger.log('Found ' + people.length + ' voice orders → ' + response.getResponseCode() + ' ' + response.getContentText());
+}
+
+// The person's voice order from the RESULTS part of the email, e.g.
+// "Pioneer,Connector,Guardian,Creative,Nurturer". '' if it can't be found.
+var VOICE_RE_ = /nurturer|creative|guardian|connector|pioneer/gi;
+function voiceOrder_(body) {
+  var section = '';
+  var at = body.search(/RESULTS?/i);
+  if (at !== -1) section = body.slice(at, at + 600);
+  else {
+    // No RESULTS heading: use the first line that names at least three voices.
+    section = body.split('\n').filter(function (line) { return (line.match(VOICE_RE_) || []).length >= 3; })[0] || '';
+  }
+  var found = [];
+  (section.match(VOICE_RE_) || []).forEach(function (v) {
+    v = v.charAt(0).toUpperCase() + v.slice(1).toLowerCase();
+    if (found.indexOf(v) === -1 && found.length < 5) found.push(v);
+  });
+  return found.join(',');
 }
 
 function token_() {

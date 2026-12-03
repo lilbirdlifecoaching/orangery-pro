@@ -10,6 +10,7 @@
 //           and carries on any send that hit the daily cap
 
 import studioHtml from "./studio.html";
+import { parseVoiceOrder, voiceMarkdown, SAMPLE_ORDER } from "./voices.js";
 import {
   escapeHtml,
   renderConfirmEmail,
@@ -535,17 +536,44 @@ async function handleResendWebhook(request, env) {
 
 // Renders the email once per issue with placeholders, so each recipient only
 // needs a few string swaps (cheap enough for the Workers free plan).
+// Swaps each web link for a %%LINK_n%% placeholder so clicks can be counted.
+function trackLinks(html, links) {
+  return html.replace(/href="([^"]+)"/g, (match, href) => {
+    const decoded = href.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+    if (!/^(https?:|mailto:)/i.test(decoded) || /^mailto:/i.test(decoded)) return match;
+    let index = links.indexOf(decoded);
+    if (index === -1) { links.push(decoded); index = links.length - 1; }
+    return 'href="%%LINK_' + index + '%%"';
+  });
+}
+
+// The 5 Voices section for one reader ("" if we don't know their voice order).
+function voiceHtml(order, env, links) {
+  const md = voiceMarkdown(order);
+  if (!md) return "";
+  const html = renderEmailBody(md);
+  return isTrue(env.TRACK_CLICKS, true) && links ? trackLinks(html, links) : html;
+}
+
+// Which voice order a preview or test email shows ("none" = a reader without one).
+function previewVoiceOrder(value) {
+  if (value === "none") return [];
+  const order = parseVoiceOrder(value);
+  return order.length ? order : SAMPLE_ORDER;
+}
+
+function voicePlain(order) {
+  const md = voiceMarkdown(order);
+  return md ? renderPlainText(md) : "";
+}
+
 function buildIssueTemplate(issue, env, links) {
   const trackClicks = isTrue(env.TRACK_CLICKS, true);
   let body = renderEmailBody(issue.body_md);
   if (trackClicks && links) {
-    body = body.replace(/href="([^"]+)"/g, (match, href) => {
-      const decoded = href.replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, "<").replace(/&gt;/g, ">");
-      if (!/^(https?:|mailto:)/i.test(decoded) || /^mailto:/i.test(decoded)) return match;
-      let index = links.indexOf(decoded);
-      if (index === -1) { links.push(decoded); index = links.length - 1; }
-      return 'href="%%LINK_' + index + '%%"';
-    });
+    body = trackLinks(body, links);
+    // Register the voice section's links too, so their clicks are counted.
+    if (body.includes("%%VOICE%%")) voiceHtml(SAMPLE_ORDER, env, links);
   }
   return renderEmail({
     issue,
@@ -559,8 +587,9 @@ function buildIssueTemplate(issue, env, links) {
   });
 }
 
-function personalise(template, links, base, deliveryId, unsubscribeUrl) {
+function personalise(template, links, base, deliveryId, unsubscribeUrl, voice) {
   return template
+    .replace(/%%VOICE%%/g, () => voice || "")
     .replace(/%%LINK_(\d+)%%/g, (_, n) => {
       if (deliveryId && base) return base + "/c/" + deliveryId + "/" + n;
       return escapeHtml(links[Number(n)] || "#");
@@ -571,9 +600,10 @@ function personalise(template, links, base, deliveryId, unsubscribeUrl) {
       : "");
 }
 
-function plainTextFor(issue, env, unsubscribeUrl) {
+function plainTextFor(issue, env, unsubscribeUrl, voiceOrder) {
+  const body = renderPlainText(issue.body_md).replace(/^\{\{\s*voice\s*\}\}[ \t]*$/gim, () => voicePlain(voiceOrder)).replace(/\n{3,}/g, "\n\n");
   return issue.title + "\n" + (issue.subtitle ? issue.subtitle + "\n" : "") + "\n" +
-    renderPlainText(issue.body_md) + "\n\n—\n" +
+    body + "\n\n—\n" +
     (issue.public ? "Read on the web: " + letterUrl(env, issue.slug) + "\n" : "") +
     "Unsubscribe: " + unsubscribeUrl + "\n" +
     (env.MAILING_ADDRESS ? env.MAILING_ADDRESS + "\n" : "");
@@ -633,16 +663,32 @@ async function handleIngest(request, env, ctx) {
   const { data } = await readBody(request);
   const people = Array.isArray(data.people) ? data.people.slice(0, 500) : [data];
   const source = clean(data.source, 60) || "5 Voices assessment";
-  const outcome = { added: 0, already: 0, invalid: 0 };
+  // updateOnly: just record voice orders for people already on the list
+  // (used once to backfill). Never adds anyone or sends anything.
+  const updateOnly = data.updateOnly === true;
+  const outcome = { added: 0, already: 0, invalid: 0, voices: 0 };
   const newIds = [];
   for (const person of people) {
     const email = clean(person && person.email, 254).toLowerCase();
     if (!EMAIL_RE.test(email)) { outcome.invalid++; continue; }
+    const voices = parseVoiceOrder(person.voiceOrder || person.voice_order);
+    const voiceOrder = voices.length ? voices.join(",") : null;
+    if (updateOnly) {
+      if (voiceOrder) {
+        const r = await env.DB.prepare("UPDATE subscribers SET voice_order = ? WHERE email = ?").bind(voiceOrder, email).run();
+        if (r.meta && r.meta.changes) outcome.voices++;
+      }
+      continue;
+    }
     // INSERT OR IGNORE: never re-subscribes someone who unsubscribed.
     const result = await env.DB.prepare(
       "INSERT OR IGNORE INTO subscribers (email, name, status, source, token, created_at, confirmed_at) VALUES (?, ?, 'active', ?, ?, ?, ?)"
     ).bind(email, clean(person.name, 80) || null, clean(person.source, 60) || source, randomHex(24), nowIso(), nowIso()).run();
     if (result.meta && result.meta.changes) { outcome.added++; newIds.push(result.meta.last_row_id); } else outcome.already++;
+    if (voiceOrder) {
+      await env.DB.prepare("UPDATE subscribers SET voice_order = ? WHERE email = ?").bind(voiceOrder, email).run();
+      outcome.voices++;
+    }
   }
   if (newIds.length) ctx.waitUntil(sendWelcome(env, newIds));
   return adminJson({ ok: true, ...outcome });
@@ -733,7 +779,7 @@ async function processQueue(env) {
 
     const subIds = [...new Set(claimed.map((c) => c.subscriber_id))];
     const { results: subs } = await env.DB.prepare(
-      "SELECT id, email, status, token FROM subscribers WHERE id IN (" + subIds.map(() => "?").join(",") + ")"
+      "SELECT id, email, status, token, voice_order FROM subscribers WHERE id IN (" + subIds.map(() => "?").join(",") + ")"
     ).bind(...subIds).all();
     const subById = new Map((subs || []).map((s) => [s.id, s]));
 
@@ -756,8 +802,8 @@ async function processQueue(env) {
         to: sub.email,
         reply_to: env.REPLY_TO || undefined,
         subject: issue.title,
-        html: personalise(html, links, base, delivery.id, unsubscribeUrl),
-        text: plainTextFor(issue, env, unsubscribeUrl),
+        html: personalise(html, links, base, delivery.id, unsubscribeUrl, html.includes("%%VOICE%%") ? voiceHtml(sub.voice_order, env, links) : ""),
+        text: plainTextFor(issue, env, unsubscribeUrl, sub.voice_order),
         headers: {
           "List-Unsubscribe": "<" + unsubscribeUrl + ">",
           "List-Unsubscribe-Post": "List-Unsubscribe=One-Click"
@@ -974,14 +1020,15 @@ async function handleAdmin(path, request, env, ctx) {
       if ((await remainingToday(env)) <= 0) return adminJson({ error: "Today's send limit is used up. Try again tomorrow." }, 429);
       const preview = { ...issue, sent_at: issue.sent_at || nowIso() };
       const links = [];
-      const html = personalise(buildIssueTemplate(preview, env, links), links, "", "", siteUrl(env) + "#unsubscribe-preview");
+      const sampleVoice = previewVoiceOrder(body.voice_order);
+      const html = personalise(buildIssueTemplate(preview, env, links), links, "", "", siteUrl(env) + "#unsubscribe-preview", voiceHtml(sampleVoice, env, links));
       const result = await resendRequest(env, "/emails", {
         from: fromAddress(env),
         to,
         reply_to: env.REPLY_TO || undefined,
         subject: "[Test] " + issue.title,
         html,
-        text: plainTextFor(preview, env, "(unsubscribe link appears here)")
+        text: plainTextFor(preview, env, "(unsubscribe link appears here)", sampleVoice)
       });
       if (!result.ok) return adminJson({ error: "Resend said: " + clean((result.data && result.data.message) || result.status, 300) }, 502);
       await recordSends(env, 1);
@@ -1036,7 +1083,8 @@ async function handleAdmin(path, request, env, ctx) {
       sent_at: body.sent_at || nowIso()
     };
     const links = [];
-    const html = personalise(buildIssueTemplate(issue, env, links), links, "", "", "#");
+    const sampleVoice = previewVoiceOrder(body.voice_order);
+    const html = personalise(buildIssueTemplate(issue, env, links), links, "", "", "#", voiceHtml(sampleVoice, env, links));
     return adminJson({ html });
   }
 
@@ -1058,7 +1106,7 @@ async function handleAdmin(path, request, env, ctx) {
     if (status) { where.push("status = ?"); binds.push(status); }
     if (q) { where.push("(email LIKE ? OR LOWER(COALESCE(name,'')) LIKE ?)"); binds.push("%" + q + "%", "%" + q + "%"); }
     const { results } = await env.DB.prepare(
-      "SELECT id, email, name, status, source, created_at, confirmed_at, unsubscribed_at FROM subscribers" +
+      "SELECT id, email, name, status, source, voice_order, created_at, confirmed_at, unsubscribed_at FROM subscribers" +
       (where.length ? " WHERE " + where.join(" AND ") : "") + " ORDER BY created_at DESC LIMIT 1000"
     ).bind(...binds).all();
     return adminJson({ subscribers: results || [] });
@@ -1066,9 +1114,9 @@ async function handleAdmin(path, request, env, ctx) {
 
   if (path === "/admin/subscribers/export" && method === "GET") {
     const { results } = await env.DB.prepare(
-      "SELECT email, name, status, source, created_at, confirmed_at, unsubscribed_at FROM subscribers ORDER BY created_at"
+      "SELECT email, name, status, source, voice_order, created_at, confirmed_at, unsubscribed_at FROM subscribers ORDER BY created_at"
     ).all();
-    const cols = ["email", "name", "status", "source", "created_at", "confirmed_at", "unsubscribed_at"];
+    const cols = ["email", "name", "status", "source", "voice_order", "created_at", "confirmed_at", "unsubscribed_at"];
     const csvCell = (v) => {
       const s = v == null ? "" : String(v);
       return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
