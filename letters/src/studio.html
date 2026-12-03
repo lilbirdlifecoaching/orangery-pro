@@ -106,6 +106,10 @@ a { color: inherit; }
 .welcome-banner { display: flex; gap: 16px; align-items: center; justify-content: space-between; padding: 14px 18px; margin-bottom: 16px; border-color: #f6d5bd; background: #fffaf6; flex-wrap: wrap; }
 .welcome-banner strong { font-size: 15px; }
 .welcome-banner span { font-size: 13px; color: var(--muted); }
+.welcome-tools { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.voice-pick { display: flex; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); }
+.voice-pick select { font: inherit; font-size: 13px; padding: 5px 8px; border: 1px solid var(--line, #e4ddd3); border-radius: 6px; background: #fff; color: inherit; }
+.sub-voice { display: block; font-size: 12px; color: var(--muted); margin-top: 2px; }
 .schedule-banner { display: flex; gap: 16px; align-items: center; justify-content: space-between; padding: 14px 18px; margin-bottom: 16px; border-color: #c9d7fb; background: #f5f8ff; flex-wrap: wrap; }
 .schedule-banner strong { font-size: 15px; }
 .schedule-banner span { font-size: 13px; color: var(--muted); }
@@ -351,7 +355,19 @@ table.recent tr:last-child td { border-bottom: 0; }
 
       <div class="card welcome-banner" id="welcome-banner" hidden>
         <div><strong>Your welcome email</strong><br><span id="welcome-info">Sent automatically to each new subscriber the moment they join.</span></div>
-        <button class="btn sm" id="welcome-existing" hidden></button>
+        <div class="welcome-tools">
+          <label class="voice-pick" title="Put {{voice}} on its own line and 5 Voices readers see a short synopsis of their results there">Preview voice
+            <select id="preview-voice">
+              <option value="Nurturer,Guardian,Creative,Connector,Pioneer">Nurturer</option>
+              <option value="Creative,Guardian,Nurturer,Pioneer,Connector">Creative</option>
+              <option value="Guardian,Creative,Nurturer,Pioneer,Connector">Guardian</option>
+              <option value="Connector,Pioneer,Nurturer,Creative,Guardian">Connector</option>
+              <option value="Pioneer,Connector,Guardian,Creative,Nurturer">Pioneer</option>
+              <option value="none">No assessment</option>
+            </select>
+          </label>
+          <button class="btn sm" id="welcome-existing" hidden></button>
+        </div>
       </div>
 
       <div class="card schedule-banner" id="schedule-banner" hidden>
@@ -1014,6 +1030,10 @@ table.recent tr:last-child td { border-bottom: 0; }
   });
 
   // Preview
+  function previewVoice() {
+    return $("preview-voice").value;
+  }
+  $("preview-voice").addEventListener("change", function () { schedulePreview(0); });
   var previewTimer;
   var previewSeq = 0;
   function schedulePreview(delay) {
@@ -1026,6 +1046,7 @@ table.recent tr:last-child td { border-bottom: 0; }
     var p = editorPayload();
     p.sent_at = state.current.sent_at;
     p.status = state.current.status;
+    p.voice_order = previewVoice();
     api("/admin/preview", { method: "POST", body: p }).then(function (data) {
       if (seq !== previewSeq) return;
       var frame = $("preview");
@@ -1120,7 +1141,7 @@ table.recent tr:last-child td { border-bottom: 0; }
           var to = el.querySelector("#test-to").value.trim();
           go.disabled = true; go.textContent = "Sending…";
           save(true).then(function () {
-            return api("/admin/issues/" + state.current.id + "/test", { method: "POST", body: { to: to } });
+            return api("/admin/issues/" + state.current.id + "/test", { method: "POST", body: { to: to, voice_order: previewVoice() } });
           }).then(function (data) {
             store("orangery-letters-test-to", to);
             close(); toast("Test sent to " + data.to); refreshOverview();
@@ -1267,7 +1288,7 @@ table.recent tr:last-child td { border-bottom: 0; }
         '<td class="email">' + esc(s.email) + "</td>" +
         "<td>" + esc(s.name || "") + "</td>" +
         '<td><span class="pill ' + esc(s.status) + '">' + esc(s.status === "pending" ? "awaiting confirm" : s.status) + "</span></td>" +
-        "<td>" + esc(s.source || "") + "</td>" +
+        "<td>" + esc(s.source || "") + (s.voice_order ? '<span class="sub-voice">' + esc(s.voice_order.split(",").join(" · ")) + "</span>" : "") + "</td>" +
         "<td>" + esc(fmtDate(s.created_at)) + "</td>" +
         '<td><div class="row-actions">' + toggle + '<button class="btn ghost sm danger" data-act="delete" title="Erase completely">Erase</button></div></td></tr>';
     }).join("");

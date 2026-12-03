@@ -117,6 +117,12 @@ function parseLines(lines) {
       continue;
     }
 
+    if (/^\{\{\s*voice\s*\}\}$/i.test(trimmed)) {
+      blocks.push({ type: "voice" });
+      i++;
+      continue;
+    }
+
     const video = trimmed.match(/^@video\s+(\S+)(?:\s+(\S+))?\s*$/i);
     if (video) {
       blocks.push({ type: "video", url: video[1], thumb: video[2] || "" });
@@ -185,7 +191,7 @@ function parseLines(lines) {
     while (i < lines.length) {
       const raw = lines[i];
       const next = raw.trim();
-      if (!next || /^(#{1,3}\s|>|[-*]\s|\d+[.)]\s|:::|\[\[|-{3,}$|\*{3,}$|!\[|\[!\[|@video\s)/i.test(next)) break;
+      if (!next || /^(#{1,3}\s|>|[-*]\s|\d+[.)]\s|:::|\[\[|-{3,}$|\*{3,}$|!\[|\[!\[|@video\s|\{\{)/i.test(next)) break;
       if (para) para += /\s{2,}$/.test(lines[i - 1]) ? "\u0001" : " ";
       para += next;
       i++;
@@ -312,6 +318,8 @@ function renderBlocksEmail(blocks, inBox) {
           '<p style="margin:10px 0 0;font-family:' + BRAND.sans + ';font-size:14px;font-weight:600;"><a href="' + escapeHtml(href) +
           '" style="color:' + BRAND.rust + ';text-decoration:none;">▶ Watch the video</a></p></div>';
       }
+      case "voice":
+        return "%%VOICE%%"; // filled in per recipient (see voices.js)
       case "box":
         if (inBox) return renderBlocksEmail(block.children, true);
         return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" ' +

@@ -122,3 +122,16 @@ npm run dev                      # studio at http://localhost:8787/studio
 ## Backups
 
 **Subscribers → Export CSV** in the studio gives you your whole list at any time. Cloudflare also keeps 7 days of database history (D1 Time Travel).
+
+## 5 Voices synopsis in the welcome email
+
+Put `{{voice}}` on its own line in the welcome email. Readers who came from the
+5 Voices assessment see a short synopsis there: their voice order, what their
+foundational voice brings, their second voice, something worth watching
+(including the voice that sits last), a "Talk through your results" call button
+and a link to the Relational Dynamics tool. Everyone else sees nothing there.
+
+- The words live in `src/voices.js`. Edit them there and redeploy.
+- The Apps Script sends each person's voice order with their email. To record
+  voice orders for people already on the list, run `backfillVoiceOrders` once.
+- In the studio, "Preview voice" on the welcome email shows each version.
