@@ -122,8 +122,9 @@ function backfillVoiceOrders() {
 var VOICE_RE_ = /nurturer|creative|guardian|connector|pioneer/gi;
 function voiceOrder_(body) {
   var section = '';
-  var at = body.search(/RESULTS?/i);
-  if (at !== -1) section = body.slice(at, at + 600);
+  // GiANT writes it as "RESULTS" then "Pioneer / Connector / Guardian / ..." then "View".
+  var results = body.match(/RESULTS\s+([\s\S]{0,200}?)(?:\n\s*View|$)/i);
+  if (results) section = results[1];
   else {
     // No RESULTS heading: use the first line that names at least three voices.
     section = body.split('\n').filter(function (line) { return (line.match(VOICE_RE_) || []).length >= 3; })[0] || '';
