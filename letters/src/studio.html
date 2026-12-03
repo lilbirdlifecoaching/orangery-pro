@@ -100,6 +100,11 @@ a { color: inherit; }
 .pill.draft { background: var(--stone); color: var(--char-light); }
 .pill.sent, .pill.active { background: var(--sage-wash); color: var(--sage); }
 .pill.sending, .pill.pending { background: var(--rust-wash); color: var(--rust); }
+.pill.scheduled { background: #eef3ff; color: #2f5bd3; }
+.schedule-banner { display: flex; gap: 16px; align-items: center; justify-content: space-between; padding: 14px 18px; margin-bottom: 16px; border-color: #c9d7fb; background: #f5f8ff; flex-wrap: wrap; }
+.schedule-banner strong { font-size: 15px; }
+.schedule-banner span { font-size: 13px; color: var(--muted); }
+.dt-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .pill.unsubscribed, .pill.bounced, .pill.complained { background: #f3f4f6; color: var(--muted); }
 .stats { display: flex; gap: 22px; }
 .stat { text-align: right; }
@@ -251,8 +256,15 @@ table.subs td.email { font-weight: 500; }
           <button class="btn danger" id="delete-letter">Delete</button>
           <button class="btn" id="test-letter">Send test</button>
           <button class="btn" id="save-letter">Save</button>
+          <button class="btn" id="unschedule-letter" hidden>Unschedule</button>
+          <button class="btn" id="schedule-letter">Schedule</button>
           <button class="btn primary" id="send-letter">Send to subscribers</button>
         </div>
+      </div>
+
+      <div class="card schedule-banner" id="schedule-banner" hidden>
+        <div><strong id="schedule-when"></strong><br><span>It goes to every active subscriber automatically. You can keep editing until then.</span></div>
+        <button class="btn sm" id="schedule-change">Change time</button>
       </div>
 
       <div class="card sent-banner" id="sent-banner" hidden>
@@ -408,6 +420,26 @@ table.subs td.email { font-weight: 500; }
     if (withTime) { opts.hour = "numeric"; opts.minute = "2-digit"; }
     return d.toLocaleDateString(undefined, opts);
   }
+  function fmtWhen(iso) {
+    var d = new Date(iso);
+    if (isNaN(d)) return "";
+    return d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" }) + ", " +
+      d.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  }
+  // The regular slot: first Monday of the month, 7:00am (this computer's time zone).
+  function nextFirstMonday() {
+    var now = new Date();
+    for (var m = 0; m < 3; m++) {
+      var d = new Date(now.getFullYear(), now.getMonth() + m, 1, 7, 0, 0, 0);
+      while (d.getDay() !== 1) d.setDate(d.getDate() + 1);
+      if (d.getTime() > now.getTime() + 15 * 60 * 1000) return d;
+    }
+    return new Date(now.getTime() + 24 * 3600 * 1000);
+  }
+  function pad(n) { return (n < 10 ? "0" : "") + n; }
+  function toLocalInput(d) {
+    return { date: d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate()), time: pad(d.getHours()) + ":" + pad(d.getMinutes()) };
+  }
   function pct(n, d) { return d ? Math.round((n / d) * 100) + "%" : "–"; }
   function store(key, value) {
     try { if (value == null) localStorage.removeItem(key); else localStorage.setItem(key, value); } catch (e) {}
@@ -491,6 +523,7 @@ table.subs td.email { font-weight: 500; }
     if (data.settings.dryRun) notes.push("<strong>Test mode is on.</strong> Emails are logged, not sent (DRY_RUN).");
     if (!data.settings.resendKeySet) notes.push("<strong>Resend isn't connected yet.</strong> Add RESEND_API_KEY as a Worker secret to send email.");
     if (!data.settings.mailingAddressSet) notes.push("<strong>Add your mailing address</strong> (MAILING_ADDRESS in wrangler.toml). Anti-spam law requires it in every newsletter, so sending stays locked until it's set.");
+    if (data.nextScheduled) notes.push("<strong>Next letter:</strong> “" + esc(data.nextScheduled.title) + "” goes out " + esc(fmtWhen(data.nextScheduled.scheduled_at)) + ".");
     $("setup-notices").innerHTML = notes.map(function (n) { return '<div class="notice">' + n + "</div>"; }).join("");
   }
 
@@ -547,7 +580,8 @@ table.subs td.email { font-weight: 500; }
             '<div class="stat"><b>' + pct(s.clicked, s.sent) + "</b><span>Clicked</span></div>" +
           "</div>"
         : '<span class="save-state">Edited ' + esc(fmtDate(issue.updated_at)) + "</span>";
-      var when = issue.sent_at ? "Sent " + fmtDate(issue.sent_at) : "Created " + fmtDate(issue.created_at);
+      var when = issue.status === "scheduled" ? "Sends " + fmtWhen(issue.scheduled_at)
+        : issue.sent_at ? "Sent " + fmtDate(issue.sent_at) : "Created " + fmtDate(issue.created_at);
       return '<div class="card letter-row" data-id="' + issue.id + '">' +
         "<div>" +
           '<div class="meta-line"><span class="pill ' + esc(issue.status) + '">' + esc(issue.status) + "</span>" + esc(when) +
@@ -584,6 +618,7 @@ table.subs td.email { font-weight: 500; }
     $("ed-public").checked = !!issue.public;
     renderEditorState();
     show("editor");
+    refreshOverview().then(renderEditorState);
     autoGrow($("ed-title"));
     autoGrow($("ed-subtitle"));
     schedulePreview(0);
@@ -591,15 +626,21 @@ table.subs td.email { font-weight: 500; }
 
   function renderEditorState() {
     var issue = state.current;
+    var isScheduled = issue.status === "scheduled";
     var isDraft = issue.status === "draft";
+    var editable = isDraft || isScheduled;
     var status = $("ed-status");
     status.textContent = issue.status;
     status.className = "pill " + issue.status;
     $("send-letter").hidden = !isDraft;
+    $("schedule-letter").hidden = !isDraft;
+    $("unschedule-letter").hidden = !isScheduled;
     $("delete-letter").hidden = !isDraft;
-    $("test-letter").hidden = !isDraft;
-    $("ed-slug").disabled = !isDraft;
-    $("sent-banner").hidden = isDraft;
+    $("test-letter").hidden = !editable;
+    $("ed-slug").disabled = !editable;
+    $("sent-banner").hidden = editable;
+    $("schedule-banner").hidden = !isScheduled;
+    if (isScheduled) $("schedule-when").textContent = "Scheduled for " + fmtWhen(issue.scheduled_at);
     var subs = state.overview ? state.overview.subscribers.active : 0;
     $("send-letter").textContent = "Send to " + subs + " subscriber" + (subs === 1 ? "" : "s");
     if (!isDraft && issue.stats) {
@@ -812,6 +853,39 @@ table.subs td.email { font-weight: 500; }
           });
         });
     }).catch(function () {});
+  });
+
+  function openSchedule() {
+    save(true).then(function () { return refreshOverview(); }).then(function () {
+      var current = state.current.scheduled_at ? new Date(state.current.scheduled_at) : nextFirstMonday();
+      var v = toLocalInput(current);
+      var subs = state.overview ? state.overview.subscribers.active : 0;
+      modal('<span class="eyebrow">Schedule</span><h2>When should it go out?</h2>' +
+        "<p>Your regular slot is the first Monday of the month at 7am. It'll go to your " + subs + " active subscriber" + (subs === 1 ? "" : "s") + ", plus anyone who joins before then.</p>" +
+        '<div class="dt-row"><div class="field"><label for="sch-date">Date</label><input class="input" type="date" id="sch-date" value="' + v.date + '"></div>' +
+        '<div class="field"><label for="sch-time">Time</label><input class="input" type="time" id="sch-time" value="' + v.time + '"></div></div>' +
+        '<p style="margin:0;font-size:12px">Times are in this computer\'s time zone. Sending starts within 10 minutes of the time you pick.</p>' +
+        '<div class="actions"><button class="btn" data-close>Cancel</button><button class="btn primary" data-go>Schedule</button></div>',
+        function (el, close) {
+          var go = el.querySelector("[data-go]");
+          go.addEventListener("click", function () {
+            var d = el.querySelector("#sch-date").value, t = el.querySelector("#sch-time").value;
+            var at = new Date(d + "T" + (t || "07:00"));
+            if (isNaN(at)) { toast("Pick a date and time.", true); return; }
+            go.disabled = true; go.textContent = "Scheduling…";
+            api("/admin/issues/" + state.current.id + "/schedule", { method: "POST", body: { at: at.toISOString() } })
+              .then(function (data) { close(); state.current = data.issue; renderEditorState(); toast("Scheduled for " + fmtWhen(data.issue.scheduled_at)); })
+              .catch(function (e) { toast(e.message, true); go.disabled = false; go.textContent = "Schedule"; });
+          });
+        });
+    }).catch(function () {});
+  }
+  $("schedule-letter").addEventListener("click", openSchedule);
+  $("schedule-change").addEventListener("click", openSchedule);
+  $("unschedule-letter").addEventListener("click", function () {
+    api("/admin/issues/" + state.current.id + "/unschedule", { method: "POST", body: {} })
+      .then(function (data) { state.current = data.issue; renderEditorState(); toast("Unscheduled. It's a draft again."); })
+      .catch(function (e) { toast(e.message, true); });
   });
 
   function retryFailed() {

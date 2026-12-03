@@ -12,3 +12,6 @@ ADMIN_TOKEN=choose-a-long-random-password
 
 # Local testing only: log emails instead of sending them.
 # DRY_RUN=true
+
+# Lets the 5 Voices pipeline (Google Apps Script) add subscribers via POST /ingest.
+# INGEST_TOKEN=another-long-random-string

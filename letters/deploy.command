@@ -1,13 +1,13 @@
 #!/bin/bash
-# Orangery Letters: one-time deploy. Double-click this file in Finder.
+# Orangery Letters: deploy or update. Double-click this file in Finder.
+# Safe to run again: it skips anything that's already set up.
 cd "$(dirname "$0")" || exit 1
 
 say_step() { printf "\n\033[1;38;5;208m▸ %s\033[0m\n" "$1"; }
 finish() { printf "\n%s\n\nPress Return to close this window." "$1"; read -r _; exit "${2:-0}"; }
 
 clear
-echo "Orangery Letters — deploying your newsletter to Cloudflare"
-echo "This takes about 3 minutes. Follow the prompts."
+echo "Orangery Letters: deploying your newsletter to Cloudflare"
 
 if ! command -v npx >/dev/null 2>&1; then
   echo
@@ -18,25 +18,42 @@ if ! command -v npx >/dev/null 2>&1; then
   finish "Install Node.js, then run this again." 1
 fi
 
-say_step "1/5  Installing the deploy tool"
+say_step "Installing the deploy tool"
 npm install --no-audit --no-fund --loglevel=error || finish "Install failed. Send Claude a screenshot of this window." 1
 
-say_step "2/5  Signing in to Cloudflare (a browser tab opens: click Allow)"
+say_step "Checking your Cloudflare sign-in"
 npx wrangler whoami 2>/dev/null | grep -q "associated with the email" || npx wrangler login || finish "Cloudflare sign-in didn't complete. Run this again." 1
 
-say_step "3/5  Deploying the Worker"
+say_step "Updating the database"
+npx wrangler d1 migrations apply orangery-letters --remote || finish "Database update failed. Send Claude a screenshot of this window." 1
+
+say_step "Deploying the Worker"
 npx wrangler deploy || finish "Deploy failed. Send Claude a screenshot of this window." 1
 
-say_step "4/5  Studio password"
-echo "Choose the password you'll use to sign in to the Letters studio."
-echo "Make it long, and save it in your password manager. (Typing stays hidden.)"
-npx wrangler secret put ADMIN_TOKEN || finish "Couldn't save the password. Run this again." 1
+SECRETS="$(npx wrangler secret list 2>/dev/null)"
 
-say_step "5/5  Resend API key"
-echo "In Resend: API Keys → Create API key → name it 'Orangery Letters',"
-echo "permission 'Sending access', domain 'orangery.pro'. Copy it and paste it here."
-open "https://resend.com/api-keys"
-npx wrangler secret put RESEND_API_KEY || finish "Couldn't save the Resend key. Run this again." 1
+if ! grep -q '"ADMIN_TOKEN"' <<<"$SECRETS"; then
+  say_step "Studio password"
+  echo "Choose the password you'll use to sign in to the Letters studio."
+  echo "Make it long, and save it in your password manager. (Typing stays hidden.)"
+  npx wrangler secret put ADMIN_TOKEN || finish "Couldn't save the password. Run this again." 1
+fi
 
-open "https://orangery-letters.cwwq46sn7m.workers.dev/studio"
-finish "All done. The studio is opening in your browser. Tell Claude you're finished."
+if ! grep -q '"RESEND_API_KEY"' <<<"$SECRETS"; then
+  say_step "Resend API key"
+  echo "In Resend: API Keys → Create API key → name it 'Orangery Letters',"
+  echo "permission 'Sending access', domain 'orangery.pro'. Copy it and paste it here."
+  open "https://resend.com/api-keys"
+  npx wrangler secret put RESEND_API_KEY || finish "Couldn't save the Resend key. Run this again." 1
+fi
+
+if ! grep -q '"INGEST_TOKEN"' <<<"$SECRETS"; then
+  say_step "Creating a private key for your 5 Voices pipeline"
+  KEY="$(openssl rand -hex 24)"
+  printf '%s' "$KEY" | npx wrangler secret put INGEST_TOKEN >/dev/null || finish "Couldn't save the 5 Voices key. Run this again." 1
+  printf '%s\n' "$KEY" > 5voices-key.txt
+  chmod 600 5voices-key.txt
+  echo "Saved to letters/5voices-key.txt (only needed when setting up the Apps Script)."
+fi
+
+finish "All done. Tell Claude you're finished."

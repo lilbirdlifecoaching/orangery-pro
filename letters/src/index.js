@@ -4,7 +4,10 @@
 //           GET /letters · GET /letters/:slug · GET /o/:id · GET /c/:id/:n
 // Studio:   GET /studio (page) and /admin/* (needs the ADMIN_TOKEN)
 // Webhook:  POST /webhooks/resend (bounces and spam complaints)
-// Cron:     hourly, carries on any send that hit the daily cap
+// Ingest:   POST /ingest (needs INGEST_TOKEN): adds an already-opted-in subscriber,
+//           e.g. from the 5 Voices assessment pipeline
+// Cron:     every 10 minutes: sends letters whose scheduled time has come,
+//           and carries on any send that hit the daily cap
 
 import studioHtml from "./studio.html";
 import {
@@ -47,6 +50,7 @@ export default {
       if (click && method === "GET") return await handleClick(click[1], Number(click[2]), env, ctx);
 
       if (path === "/webhooks/resend" && method === "POST") return await handleResendWebhook(request, env);
+      if (path === "/ingest" && method === "POST") return await handleIngest(request, env);
 
       if (path === "/studio" && method === "GET") {
         return new Response(studioHtml, {
@@ -70,7 +74,7 @@ export default {
   },
 
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(processQueue(env));
+    ctx.waitUntil(runScheduled(env));
   }
 };
 
@@ -564,6 +568,85 @@ function plainTextFor(issue, env, unsubscribeUrl) {
     (env.MAILING_ADDRESS ? env.MAILING_ADDRESS + "\n" : "");
 }
 
+// Why a letter can't go out yet, or "" when it can.
+function sendProblem(issue, env) {
+  if (!String(env.MAILING_ADDRESS || "").trim()) return "Add your mailing address first (MAILING_ADDRESS in wrangler.toml). The law requires it in every newsletter.";
+  if (!env.RESEND_API_KEY && !dryRun(env)) return "RESEND_API_KEY isn't set on the Worker yet.";
+  if (!clean(issue.body_md, 50)) return "This letter is empty.";
+  if (!clean(issue.title, 10) || issue.title === "Untitled letter") return "Give the letter a title first. It's the email subject.";
+  return "";
+}
+
+// Turns a draft or scheduled letter into queued emails for every active subscriber.
+async function queueIssue(env, issue) {
+  const links = [];
+  const sentAt = nowIso();
+  buildIssueTemplate({ ...issue, sent_at: sentAt }, env, links); // collects the links to track
+  const results = await env.DB.batch([
+    env.DB.prepare("UPDATE issues SET status = 'sending', sent_at = ?, scheduled_at = NULL, links_json = ?, updated_at = ? WHERE id = ? AND status IN ('draft','scheduled')")
+      .bind(sentAt, JSON.stringify(links), sentAt, issue.id),
+    env.DB.prepare(
+      "INSERT OR IGNORE INTO deliveries (id, issue_id, subscriber_id, status, queued_at) " +
+      "SELECT lower(hex(randomblob(12))), ?, id, 'queued', ? FROM subscribers WHERE status = 'active' " +
+      "AND changes() > 0" // only if this run won the claim above
+    ).bind(issue.id, sentAt)
+  ]);
+  const count = await env.DB.prepare("SELECT COUNT(*) AS n FROM deliveries WHERE issue_id = ?").bind(issue.id).first();
+  await env.DB.prepare("UPDATE issues SET recipient_count = ? WHERE id = ?").bind(count.n, issue.id).run();
+  return count.n;
+}
+
+async function runScheduled(env) {
+  const { results } = await env.DB.prepare(
+    "SELECT * FROM issues WHERE status = 'scheduled' AND scheduled_at <= ? ORDER BY scheduled_at"
+  ).bind(nowIso()).all();
+  for (const issue of results || []) {
+    const problem = sendProblem(issue, env);
+    if (problem) {
+      console.error("Scheduled letter " + issue.id + " not sent: " + problem);
+      await env.DB.prepare("UPDATE issues SET status = 'draft', updated_at = ? WHERE id = ?").bind(nowIso(), issue.id).run();
+      continue;
+    }
+    await queueIssue(env, issue);
+  }
+  return processQueue(env);
+}
+
+// ── Ingest (5 Voices pipeline) ────────────────────────────────────────────────
+
+async function handleIngest(request, env) {
+  const given = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+  if (!env.INGEST_TOKEN || !given || !(await sameSecret(given, env.INGEST_TOKEN))) {
+    return adminJson({ error: "Not authorised." }, 401);
+  }
+  const { data } = await readBody(request);
+  const people = Array.isArray(data.people) ? data.people.slice(0, 500) : [data];
+  const source = clean(data.source, 60) || "5 Voices assessment";
+  const outcome = { added: 0, already: 0, invalid: 0 };
+  for (const person of people) {
+    const email = clean(person && person.email, 254).toLowerCase();
+    if (!EMAIL_RE.test(email)) { outcome.invalid++; continue; }
+    // INSERT OR IGNORE: never re-subscribes someone who unsubscribed.
+    const result = await env.DB.prepare(
+      "INSERT OR IGNORE INTO subscribers (email, name, status, source, token, created_at, confirmed_at) VALUES (?, ?, 'active', ?, ?, ?, ?)"
+    ).bind(email, clean(person.name, 80) || null, clean(person.source, 60) || source, randomHex(24), nowIso(), nowIso()).run();
+    if (result.meta && result.meta.changes) outcome.added++; else outcome.already++;
+  }
+  return adminJson({ ok: true, ...outcome });
+}
+
+async function sameSecret(a, b) {
+  const enc = new TextEncoder();
+  const [x, y] = await Promise.all([
+    crypto.subtle.digest("SHA-256", enc.encode(String(a))),
+    crypto.subtle.digest("SHA-256", enc.encode(String(b)))
+  ]);
+  const u = new Uint8Array(x), v = new Uint8Array(y);
+  let diff = 0;
+  for (let i = 0; i < u.length; i++) diff |= u[i] ^ v[i];
+  return diff === 0;
+}
+
 async function processQueue(env) {
   const base = await publicBase(env);
   const summary = { sent: 0, failed: 0, confirmations: 0, stoppedBy: "" };
@@ -729,7 +812,9 @@ async function handleAdmin(path, request, env, ctx) {
     const byStatus = { active: 0, pending: 0, unsubscribed: 0, bounced: 0, complained: 0 };
     for (const row of counts || []) byStatus[row.status] = row.n;
     const used = await sentToday(env);
+    const next = await env.DB.prepare("SELECT id, title, scheduled_at FROM issues WHERE status = 'scheduled' ORDER BY scheduled_at LIMIT 1").first();
     return adminJson({
+      nextScheduled: next || null,
       subscribers: byStatus,
       budget: { used, limit: dailyLimit(env), remaining: Math.max(0, dailyLimit(env) - used) },
       settings: {
@@ -746,11 +831,11 @@ async function handleAdmin(path, request, env, ctx) {
   // Issues
   if (path === "/admin/issues" && method === "GET") {
     const { results } = await env.DB.prepare(
-      "SELECT id, slug, title, subtitle, status, public, recipient_count, created_at, updated_at, sent_at FROM issues ORDER BY COALESCE(sent_at, updated_at) DESC"
+      "SELECT id, slug, title, subtitle, status, public, recipient_count, created_at, updated_at, sent_at, scheduled_at FROM issues ORDER BY COALESCE(sent_at, scheduled_at, updated_at) DESC"
     ).all();
     const withStats = [];
     for (const row of results || []) {
-      if (row.status === "draft") { withStats.push(row); continue; }
+      if (row.status === "draft" || row.status === "scheduled") { withStats.push(row); continue; }
       withStats.push(await issueWithStats(env, row.id));
     }
     return adminJson({ issues: withStats.map(stripBody) });
@@ -767,7 +852,7 @@ async function handleAdmin(path, request, env, ctx) {
     return adminJson({ issue: await issueWithStats(env, result.meta.last_row_id) }, 201);
   }
 
-  const issueMatch = path.match(/^\/admin\/issues\/(\d+)(?:\/(test|send|retry))?$/);
+  const issueMatch = path.match(/^\/admin\/issues\/(\d+)(?:\/(test|send|retry|schedule|unschedule))?$/);
   if (issueMatch) {
     const id = Number(issueMatch[1]);
     const action = issueMatch[2] || "";
@@ -777,7 +862,7 @@ async function handleAdmin(path, request, env, ctx) {
     if (!action && method === "GET") return adminJson({ issue: await issueWithStats(env, id) });
 
     if (!action && method === "PUT") {
-      const isDraft = issue.status === "draft";
+      const isDraft = issue.status === "draft" || issue.status === "scheduled";
       // After sending, only the archive settings and typo-level text fixes are allowed.
       const title = body.title != null ? clean(body.title, 200) || issue.title : issue.title;
       const slug = isDraft && body.slug != null ? await uniqueSlug(env, body.slug || title, id) : issue.slug;
@@ -797,6 +882,7 @@ async function handleAdmin(path, request, env, ctx) {
     }
 
     if (!action && method === "DELETE") {
+      if (issue.status === "scheduled") return adminJson({ error: "Unschedule this letter before deleting it." }, 400);
       if (issue.status !== "draft") return adminJson({ error: "Sent letters can't be deleted. You can hide them from the archive instead." }, 400);
       await env.DB.prepare("DELETE FROM issues WHERE id = ?").bind(id).run();
       return adminJson({ ok: true });
@@ -823,28 +909,31 @@ async function handleAdmin(path, request, env, ctx) {
     }
 
     if (action === "send" && method === "POST") {
-      if (issue.status !== "draft") return adminJson({ error: "This letter has already been sent." }, 400);
-      if (!String(env.MAILING_ADDRESS || "").trim()) {
-        return adminJson({ error: "Add your mailing address first (MAILING_ADDRESS in wrangler.toml). The law requires it in every newsletter." }, 400);
-      }
-      if (!env.RESEND_API_KEY && !dryRun(env)) return adminJson({ error: "RESEND_API_KEY isn't set on the Worker yet." }, 400);
-      if (!clean(issue.body_md, 50)) return adminJson({ error: "This letter is empty." }, 400);
-
-      const links = [];
-      buildIssueTemplate(issue, env, links); // collects the links to track
-      const now = nowIso();
-      await env.DB.batch([
-        env.DB.prepare("UPDATE issues SET status = 'sending', sent_at = ?, links_json = ?, updated_at = ? WHERE id = ? AND status = 'draft'")
-          .bind(now, JSON.stringify(links), now, id),
-        env.DB.prepare(
-          "INSERT OR IGNORE INTO deliveries (id, issue_id, subscriber_id, status, queued_at) " +
-          "SELECT lower(hex(randomblob(12))), ?, id, 'queued', ? FROM subscribers WHERE status = 'active'"
-        ).bind(id, now)
-      ]);
-      const count = await env.DB.prepare("SELECT COUNT(*) AS n FROM deliveries WHERE issue_id = ?").bind(id).first();
-      await env.DB.prepare("UPDATE issues SET recipient_count = ? WHERE id = ?").bind(count.n, id).run();
+      if (!["draft", "scheduled"].includes(issue.status)) return adminJson({ error: "This letter has already been sent." }, 400);
+      const problem = sendProblem(issue, env);
+      if (problem) return adminJson({ error: problem }, 400);
+      const queued = await queueIssue(env, issue);
       const summary = await processQueue(env);
-      return adminJson({ ok: true, queued: count.n, summary, issue: await issueWithStats(env, id) });
+      return adminJson({ ok: true, queued, summary, issue: await issueWithStats(env, id) });
+    }
+
+    if (action === "schedule" && method === "POST") {
+      if (!["draft", "scheduled"].includes(issue.status)) return adminJson({ error: "This letter has already been sent." }, 400);
+      const problem = sendProblem(issue, env);
+      if (problem) return adminJson({ error: problem }, 400);
+      const at = Date.parse(body.at);
+      if (!Number.isFinite(at)) return adminJson({ error: "Pick a date and time." }, 400);
+      if (at < Date.now() + 60 * 1000) return adminJson({ error: "Pick a time in the future." }, 400);
+      if (at > Date.now() + 366 * 24 * 3600 * 1000) return adminJson({ error: "Pick a time within the next year." }, 400);
+      await env.DB.prepare("UPDATE issues SET status = 'scheduled', scheduled_at = ?, updated_at = ? WHERE id = ?")
+        .bind(new Date(at).toISOString(), nowIso(), id).run();
+      return adminJson({ ok: true, issue: await issueWithStats(env, id) });
+    }
+
+    if (action === "unschedule" && method === "POST") {
+      await env.DB.prepare("UPDATE issues SET status = 'draft', scheduled_at = NULL, updated_at = ? WHERE id = ? AND status = 'scheduled'")
+        .bind(nowIso(), id).run();
+      return adminJson({ ok: true, issue: await issueWithStats(env, id) });
     }
 
     if (action === "retry" && method === "POST") {

@@ -6,3 +6,4 @@ worker/.wrangler
 letters/node_modules
 letters/.wrangler
 letters/.dev.vars
+letters/5voices-key.txt

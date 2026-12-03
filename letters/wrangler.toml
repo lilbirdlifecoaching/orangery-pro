@@ -16,10 +16,10 @@ database_name = "orangery-letters"
 database_id = "8f70bd6f-d309-456a-8436-12b6353b364f"
 migrations_dir = "migrations"
 
-# Every hour, carry on sending any issue still queued
-# (only matters once the list is bigger than the daily send cap).
+# Every 10 minutes: send letters whose scheduled time has come, and carry on any
+# send still queued because it hit the daily cap.
 [triggers]
-crons = ["7 * * * *"]
+crons = ["*/10 * * * *"]
 
 [vars]
 SITE_URL = "https://orangery.pro"
