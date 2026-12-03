@@ -369,6 +369,7 @@ async function handleConfirm(url, env, ctx) {
 
 async function handleUnsubscribePage(url, env) {
   const token = url.searchParams.get("t") || "";
+  const deliveryId = /^[a-f0-9]{16,64}$/.test(url.searchParams.get("d") || "") ? url.searchParams.get("d") : "";
   const sub = await findByToken(env, token);
   if (!sub) {
     return htmlPage(renderPage({ eyebrow: "Hmm", title: "Link not recognised", message: "This unsubscribe link isn't valid. If you keep getting emails you don't want, just reply to one and we'll remove you." }), 404);
@@ -382,7 +383,7 @@ async function handleUnsubscribePage(url, env) {
     eyebrow: "Unsubscribe",
     title: "Leaving the letter?",
     message: "Click below and we'll stop sending " + publicationName(env) + " to " + sub.email + ". No hard feelings.",
-    action: '<form method="post" action="/unsubscribe?t=' + escapeHtml(token) + '" class="actions">' +
+    action: '<form method="post" action="/unsubscribe?t=' + escapeHtml(token) + (deliveryId ? "&d=" + deliveryId : "") + '" class="actions">' +
       '<button class="btn" type="submit">Unsubscribe me</button>' +
       '<a class="btn secondary" href="' + escapeHtml(siteUrl(env)) + '">Keep me subscribed</a></form>'
   }));
@@ -393,8 +394,14 @@ async function handleUnsubscribe(request, url, env) {
   const text = await request.text().catch(() => "");
   const oneClick = /List-Unsubscribe=One-Click/i.test(text);
   if (sub && sub.status !== "unsubscribed") {
-    await env.DB.prepare("UPDATE subscribers SET status = 'unsubscribed', unsubscribed_at = ? WHERE id = ?")
-      .bind(nowIso(), sub.id).run();
+    const now = nowIso();
+    const deliveryId = /^[a-f0-9]{16,64}$/.test(url.searchParams.get("d") || "") ? url.searchParams.get("d") : "";
+    const delivery = deliveryId
+      ? await env.DB.prepare("SELECT id, issue_id FROM deliveries WHERE id = ? AND subscriber_id = ?").bind(deliveryId, sub.id).first()
+      : null;
+    await env.DB.prepare("UPDATE subscribers SET status = 'unsubscribed', unsubscribed_at = ?, unsubscribed_issue_id = ? WHERE id = ?")
+      .bind(now, delivery ? delivery.issue_id : null, sub.id).run();
+    if (delivery) await env.DB.prepare("UPDATE deliveries SET unsubscribed_at = ? WHERE id = ?").bind(now, delivery.id).run();
     // Don't send them anything still queued.
     await env.DB.prepare("UPDATE deliveries SET status = 'skipped' WHERE subscriber_id = ? AND status = 'queued'")
       .bind(sub.id).run();
@@ -461,7 +468,7 @@ async function handleOpen(id, env, ctx) {
 
 async function handleClick(id, index, env, ctx) {
   const row = await env.DB.prepare(
-    "SELECT i.links_json FROM deliveries d JOIN issues i ON i.id = d.issue_id WHERE d.id = ?"
+    "SELECT i.links_json, d.issue_id FROM deliveries d JOIN issues i ON i.id = d.issue_id WHERE d.id = ?"
   ).bind(id).first();
   let target = "";
   if (row) {
@@ -469,9 +476,12 @@ async function handleClick(id, index, env, ctx) {
   }
   if (!/^(https?:|mailto:)/i.test(target)) return Response.redirect(siteUrl(env), 302);
   const now = nowIso();
-  ctx.waitUntil(env.DB.prepare(
-    "UPDATE deliveries SET click_count = click_count + 1, clicked_at = COALESCE(clicked_at, ?), opened_at = COALESCE(opened_at, ?) WHERE id = ?"
-  ).bind(now, now, id).run());
+  ctx.waitUntil(env.DB.batch([
+    env.DB.prepare(
+      "UPDATE deliveries SET click_count = click_count + 1, clicked_at = COALESCE(clicked_at, ?), opened_at = COALESCE(opened_at, ?) WHERE id = ?"
+    ).bind(now, now, id),
+    env.DB.prepare("INSERT INTO clicks (delivery_id, issue_id, link_index, clicked_at) VALUES (?, ?, ?, ?)").bind(id, row.issue_id, index, now)
+  ]));
   return new Response(null, { status: 302, headers: { Location: target, "Cache-Control": "no-store" } });
 }
 
@@ -740,7 +750,7 @@ async function processQueue(env) {
         templates.set(delivery.issue_id, { issue, links, html: buildIssueTemplate(issue, env, links) });
       }
       const { issue, links, html } = templates.get(delivery.issue_id);
-      const unsubscribeUrl = base + "/unsubscribe?t=" + sub.token;
+      const unsubscribeUrl = base + "/unsubscribe?t=" + sub.token + "&d=" + delivery.id;
       payloads.push({
         from: fromAddress(env),
         to: sub.email,
@@ -1030,6 +1040,10 @@ async function handleAdmin(path, request, env, ctx) {
     return adminJson({ html });
   }
 
+  if (path === "/admin/analytics" && method === "GET") {
+    return adminJson(await analytics(env, new URL(request.url)));
+  }
+
   if (path === "/admin/process-queue" && method === "POST") {
     return adminJson({ ok: true, summary: await processQueue(env) });
   }
@@ -1119,6 +1133,70 @@ async function handleAdmin(path, request, env, ctx) {
   }
 
   return adminJson({ error: "Not found" }, 404);
+}
+
+// ── Analytics ─────────────────────────────────────────────────────────────────
+// Raw-ish data; the studio buckets it by day in the viewer's own time zone.
+
+async function analytics(env, url) {
+  const days = Math.max(0, Math.min(3650, Number(url.searchParams.get("days")) || 28));
+  const now = Date.now();
+  const start = days ? new Date(now - days * 86400000).toISOString() : "0000";
+  const prevStart = days ? new Date(now - 2 * days * 86400000).toISOString() : "0000";
+
+  const [active, activeAtStart, joins, unsubs, letters, sources, welcome] = await Promise.all([
+    env.DB.prepare("SELECT COUNT(*) AS n FROM subscribers WHERE status = 'active'").first(),
+    env.DB.prepare(
+      "SELECT COUNT(*) AS n FROM subscribers WHERE status != 'pending' AND created_at <= ? " +
+      "AND (unsubscribed_at IS NULL OR unsubscribed_at > ?)"
+    ).bind(start, start).first(),
+    env.DB.prepare("SELECT created_at AS at, source FROM subscribers WHERE status != 'pending' AND created_at >= ? ORDER BY created_at").bind(start).all(),
+    env.DB.prepare("SELECT unsubscribed_at AS at FROM subscribers WHERE unsubscribed_at IS NOT NULL AND unsubscribed_at >= ? ORDER BY unsubscribed_at").bind(start).all(),
+    env.DB.prepare(
+      "SELECT i.id, i.title, i.slug, i.sent_at, i.links_json, " +
+      "SUM(CASE WHEN d.status = 'sent' THEN 1 ELSE 0 END) AS sent, " +
+      "SUM(CASE WHEN d.opened_at IS NOT NULL THEN 1 ELSE 0 END) AS opened, " +
+      "SUM(CASE WHEN d.clicked_at IS NOT NULL THEN 1 ELSE 0 END) AS clicked, " +
+      "SUM(CASE WHEN d.unsubscribed_at IS NOT NULL THEN 1 ELSE 0 END) AS unsubscribed " +
+      "FROM issues i LEFT JOIN deliveries d ON d.issue_id = i.id " +
+      "WHERE i.status IN ('sending','sent') GROUP BY i.id ORDER BY i.sent_at DESC LIMIT 60"
+    ).all(),
+    env.DB.prepare("SELECT COALESCE(source, 'unknown') AS source, COUNT(*) AS n FROM subscribers WHERE status = 'active' GROUP BY 1 ORDER BY n DESC").all(),
+    env.DB.prepare(
+      "SELECT COUNT(*) AS sent, SUM(CASE WHEN d.opened_at IS NOT NULL THEN 1 ELSE 0 END) AS opened, " +
+      "SUM(CASE WHEN d.clicked_at IS NOT NULL THEN 1 ELSE 0 END) AS clicked " +
+      "FROM deliveries d JOIN issues i ON i.id = d.issue_id WHERE i.status = 'welcome' AND d.status = 'sent'"
+    ).first()
+  ]);
+
+  const letterRows = (letters.results || []).map((r) => ({
+    id: r.id, title: r.title, slug: r.slug, sentAt: r.sent_at,
+    sent: r.sent || 0, opened: r.opened || 0, clicked: r.clicked || 0, unsubscribed: r.unsubscribed || 0
+  }));
+
+  let topLinks = [];
+  const last = (letters.results || [])[0];
+  if (last) {
+    const { results } = await env.DB.prepare(
+      "SELECT link_index, COUNT(*) AS clicks, COUNT(DISTINCT delivery_id) AS people FROM clicks WHERE issue_id = ? GROUP BY link_index ORDER BY people DESC, clicks DESC"
+    ).bind(last.id).all();
+    let links = [];
+    try { links = JSON.parse(last.links_json || "[]"); } catch (_) { links = []; }
+    topLinks = (results || []).map((r) => ({ url: links[r.link_index] || "", clicks: r.clicks, people: r.people }));
+  }
+
+  return {
+    days,
+    start: days ? start : null,
+    prevStart: days ? prevStart : null,
+    subscribers: { active: active.n, activeAtStart: activeAtStart.n },
+    joins: joins.results || [],
+    unsubscribes: (unsubs.results || []).map((r) => r.at),
+    letters: letterRows,
+    topLinks,
+    sources: sources.results || [],
+    welcome: { sent: welcome.sent || 0, opened: welcome.opened || 0, clicked: welcome.clicked || 0 }
+  };
 }
 
 function stripBody(issue) {
