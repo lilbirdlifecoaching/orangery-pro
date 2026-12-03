@@ -10,6 +10,11 @@
 //   [[Button text](https://...)]   a call-to-action button
 //   :::                 opens a shaded box (the next line can be "### Title")
 //   :::                 closes it
+//   ![Alt text](https://…/image.jpg)             a full-width image
+//   [![Alt text](https://…/image.jpg)](https://…) an image that links somewhere
+//   @video https://youtu.be/… [thumbnail-url]     a video: clickable thumbnail in
+//                         email (YouTube and Loom thumbnails are found automatically),
+//                         an embedded player on the web
 
 export const BRAND = {
   char: "#121417",
@@ -36,6 +41,22 @@ function safeUrl(url) {
   const value = String(url || "").trim();
   if (/^(https?:|mailto:)/i.test(value)) return value;
   return "";
+}
+
+function videoInfo(url) {
+  const u = String(url || "");
+  let m = u.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{6,20})/);
+  if (m) return { kind: "youtube", thumb: "https://img.youtube.com/vi/" + m[1] + "/hqdefault.jpg", embed: "https://www.youtube-nocookie.com/embed/" + m[1] };
+  m = u.match(/loom\.com\/(?:share|embed)\/([a-f0-9]{16,40})/i);
+  if (m) return { kind: "loom", thumb: "https://cdn.loom.com/sessions/thumbnails/" + m[1] + "-with-play.gif", embed: "https://www.loom.com/embed/" + m[1] };
+  m = u.match(/vimeo\.com\/(?:video\/)?(\d{6,12})/);
+  if (m) return { kind: "vimeo", thumb: "", embed: "https://player.vimeo.com/video/" + m[1] };
+  return { kind: "link", thumb: "", embed: "" };
+}
+
+function safeImage(url) {
+  const value = String(url || "").trim();
+  return /^https:\/\//i.test(value) ? value : "";
 }
 
 // ── Inline formatting ─────────────────────────────────────────────────────────
@@ -96,6 +117,27 @@ function parseLines(lines) {
       continue;
     }
 
+    const video = trimmed.match(/^@video\s+(\S+)(?:\s+(\S+))?\s*$/i);
+    if (video) {
+      blocks.push({ type: "video", url: video[1], thumb: video[2] || "" });
+      i++;
+      continue;
+    }
+
+    const linkedImage = trimmed.match(/^\[!\[([^\]]*)\]\(([^)\s]+)\)\]\(([^)\s]+)\)$/);
+    if (linkedImage) {
+      blocks.push({ type: "image", alt: linkedImage[1], src: linkedImage[2], href: linkedImage[3] });
+      i++;
+      continue;
+    }
+
+    const image = trimmed.match(/^!\[([^\]]*)\]\(([^)\s]+)\)$/);
+    if (image) {
+      blocks.push({ type: "image", alt: image[1], src: image[2], href: "" });
+      i++;
+      continue;
+    }
+
     const button = trimmed.match(/^\[\[([^\]]+)\]\(([^)\s]+)\)\]$/);
     if (button) {
       blocks.push({ type: "button", label: button[1], url: button[2] });
@@ -143,7 +185,7 @@ function parseLines(lines) {
     while (i < lines.length) {
       const raw = lines[i];
       const next = raw.trim();
-      if (!next || /^(#{1,3}\s|>|[-*]\s|\d+[.)]\s|:::|\[\[|-{3,}$|\*{3,}$)/.test(next)) break;
+      if (!next || /^(#{1,3}\s|>|[-*]\s|\d+[.)]\s|:::|\[\[|-{3,}$|\*{3,}$|!\[|\[!\[|@video\s)/i.test(next)) break;
       if (para) para += /\s{2,}$/.test(lines[i - 1]) ? "\u0001" : " ";
       para += next;
       i++;
@@ -187,6 +229,24 @@ function renderBlocksWeb(blocks) {
       }
       case "box":
         return '<div class="letter-box">' + renderBlocksWeb(block.children) + "</div>";
+      case "image": {
+        const src = safeImage(block.src);
+        if (!src) return "";
+        const img = '<img src="' + escapeHtml(src) + '" alt="' + escapeHtml(block.alt) + '" loading="lazy">';
+        const href = safeUrl(block.href);
+        return '<figure class="letter-figure">' + (href ? '<a href="' + escapeHtml(href) + '">' + img + "</a>" : img) +
+          (block.alt ? "<figcaption>" + escapeHtml(block.alt) + "</figcaption>" : "") + "</figure>";
+      }
+      case "video": {
+        const href = safeUrl(block.url);
+        if (!href) return "";
+        const info = videoInfo(href);
+        if (info.embed) {
+          return '<figure class="letter-video"><div class="letter-video-frame"><iframe src="' + escapeHtml(info.embed) +
+            '" title="Video" loading="lazy" allow="autoplay; fullscreen; picture-in-picture" allowfullscreen></iframe></div></figure>';
+        }
+        return '<p class="letter-cta"><a class="btn-primary" href="' + escapeHtml(href) + '">▶ Watch the video</a></p>';
+      }
       default:
         return "";
     }
@@ -233,6 +293,25 @@ function renderBlocksEmail(blocks, inBox) {
         if (!href) return "";
         return emailButton(block.label, href);
       }
+      case "image": {
+        const src = safeImage(block.src);
+        if (!src) return "";
+        const img = '<img src="' + escapeHtml(src) + '" alt="' + escapeHtml(block.alt) + '" width="512" ' +
+          'style="display:block;width:100%;max-width:512px;height:auto;border:0;border-radius:6px;">';
+        const href = safeUrl(block.href);
+        return '<div style="margin:24px 0;">' + (href ? '<a href="' + escapeHtml(href) + '">' + img + "</a>" : img) +
+          (block.alt ? '<p style="margin:8px 0 0;font-family:' + BRAND.sans + ";font-size:13px;line-height:1.5;color:" + BRAND.muted + ';">' + escapeHtml(block.alt) + "</p>" : "") + "</div>";
+      }
+      case "video": {
+        const href = safeUrl(block.url);
+        if (!href) return "";
+        const thumb = safeImage(block.thumb) || videoInfo(href).thumb;
+        if (!thumb) return emailButton("▶ Watch the video", href);
+        return '<div style="margin:24px 0;"><a href="' + escapeHtml(href) + '">' +
+          '<img src="' + escapeHtml(thumb) + '" alt="Play video" width="512" style="display:block;width:100%;max-width:512px;height:auto;border:0;border-radius:6px;"></a>' +
+          '<p style="margin:10px 0 0;font-family:' + BRAND.sans + ';font-size:14px;font-weight:600;"><a href="' + escapeHtml(href) +
+          '" style="color:' + BRAND.rust + ';text-decoration:none;">▶ Watch the video</a></p></div>';
+      }
       case "box":
         if (inBox) return renderBlocksEmail(block.children, true);
         return '<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" ' +
@@ -258,6 +337,9 @@ export function renderPlainText(markdown) {
   return String(markdown || "")
     .replace(/\r\n?/g, "\n")
     .replace(/^:::.*$/gm, "")
+    .replace(/^@video\s+(\S+).*$/gim, "Watch the video: $1")
+    .replace(/^\[!\[([^\]]*)\]\(([^)\s]+)\)\]\(([^)\s]+)\)\s*$/gm, "$1 ($3)")
+    .replace(/^!\[([^\]]*)\]\(([^)\s]+)\)\s*$/gm, "$1")
     .replace(/^\[\[([^\]]+)\]\(([^)\s]+)\)\]\s*$/gm, "$1: $2")
     .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, "$1 ($2)")
     .replace(/\*\*([^*]+)\*\*/g, "$1")
