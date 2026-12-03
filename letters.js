@@ -20,7 +20,6 @@
   }
 
   var BASE = (window.ORANGERY_LETTERS_URL || metaContent("orangery-letters-url") || "").replace(/\/$/, "");
-  var LEGACY = metaContent("orangery-worker-url");
 
   function escapeHtml(value) {
     return String(value == null ? "" : value)
@@ -68,14 +67,23 @@
     letter: function (slug) {
       return getJson(BASE + "/letters/" + encodeURIComponent(slug)).then(function (d) { return d.letter; });
     },
-    // Older essays still live on beehiiv; keep them in the mix.
-    legacy: function (limit) {
-      if (!LEGACY) return Promise.resolve([]);
-      return getJson(LEGACY + "/writing/latest?limit=" + (limit || 8)).then(function (d) {
-        return (d.posts || []).map(function (p) {
-          return { title: p.title, url: p.url, sentAt: p.publishedAt, excerpt: p.summary || "", external: true };
-        });
-      }).catch(function () { return []; });
+    // Older essays from before Orangery Letters still live on beehiiv. That list
+    // is closed, so their exact titles and dates are kept here.
+    legacy: function () {
+      var B = "https://orangery-leadership.beehiiv.com/p/";
+      return Promise.resolve([
+        ["Inspiration isn't enough to grow your leadership", "inspiration-isn-t-enough-to-grow-your-leadership", "2026-09-21"],
+        ["What kind of confidence does your leadership carry?", "what-kind-of-confidence-does-your-leadership-carry", "2026-09-10"],
+        ["The Room Reads You Before You Speak", "the-room-reads-you-before-you-speak", "2026-09-02"],
+        ["When You're Not a Pioneer", "when-you-re-not-a-pioneer", "2026-08-12"],
+        ["The Nurturer's Dilemma", "the-nurturer-s-dilemma", "2026-08-04"],
+        ["The Voice You Keep Dismissing Might Be the One You Need Most", "the-voice-you-keep-dismissing-might-be-the-one-you-need-most", "2026-07-23"],
+        ["When Your Caution Reads as Criticism", "when-your-caution-reads-as-criticism", "2026-07-13"],
+        ["The Voice You're Not Hearing", "the-voice-you-re-not-hearing", "2026-07-02"],
+        ["The Room You Didn't Know You Lost", "the-room-you-didn-t-know-you-lost-253e", "2026-06-17"]
+      ].map(function (p) {
+        return { title: p[0], url: B + p[1], sentAt: p[2] + "T12:00:00Z", excerpt: "", external: true };
+      }));
     },
     all: function (limit) {
       return Promise.all([api.letters(limit).catch(function () { return []; }), api.legacy(limit)]).then(function (r) {
