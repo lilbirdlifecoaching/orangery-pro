@@ -21,7 +21,16 @@
   --brand-name: "Leader Greenhouse";
 }
 * { box-sizing: border-box; }
-body { margin: 0; font-family: var(--font); color: var(--char); background: var(--white); line-height: 1.5; }
+body { margin: 0; font-family: var(--font); color: var(--char); background: #f4f1ea; line-height: 1.5; }
+.app { position: relative; }
+.grove { position: absolute; top: 8px; right: 8px; width: 128px; height: 180px; pointer-events: none; opacity: 0.9; }
+.peace-nums { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.peace-n { width: 40px; height: 40px; border-radius: 4px; border: 1px solid var(--line); background: white; cursor: pointer; font-weight: 600; }
+.peace-n.on { background: var(--orange); color: white; border-color: var(--orange); }
+.peace-bars { display: flex; align-items: flex-end; gap: 6px; height: 92px; margin-top: 16px; }
+.bar { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 4px; }
+.bar span { display: block; width: 100%; max-width: 22px; background: var(--orange); border-radius: 3px 3px 0 0; min-height: 4px; }
+.bar em { font-style: normal; font-size: 11px; color: var(--muted); }
 button, input, textarea { font: inherit; }
 a { color: inherit; }
 .app { max-width: 760px; margin: 0 auto; padding: 20px 18px 64px; }
@@ -130,13 +139,17 @@ textarea { min-height: 96px; resize: vertical; }
     bindMember();
   }
 
+  function grove() {
+    return '<svg class="grove" viewBox="0 0 128 180" aria-hidden="true"><path fill="#2f6b45" d="M78 168c-18-6-28-28-22-52 8-30 34-48 36-78 14 18 28 48 24 78-4 28-20 48-38 52z"/><path fill="#3e8a58" d="M46 164c-16-10-18-36-6-58 12-22 36-30 40-62 16 22 22 48 12 72-8 22-28 42-46 48z"/><circle cx="86" cy="78" r="7" fill="#f07828"/><circle cx="64" cy="96" r="5" fill="#f07828"/><circle cx="98" cy="108" r="4" fill="#e8a15a"/><path d="M70 168v8" stroke="#6b4a32" stroke-width="3"/></svg>';
+  }
+
   function chrome(inner) {
-    return '<div class="top"><div class="brand">' + esc(BRAND) + '<small>' + esc(user.name) + '</small></div>' +
+    return grove() + '<div class="top"><div class="brand">' + esc(BRAND) + '<small>' + esc(user.name) + '</small></div>' +
       '<button class="ghost" id="sign-out" type="button">Sign out</button></div>' + inner;
   }
 
   function loginHtml() {
-    return '<div class="brand"><small>Orangery</small>' + esc(BRAND) + '</div>' +
+    return grove() + '<div class="brand"><small>Orangery</small>' + esc(BRAND) + '</div>' +
       '<h1>The same place, every month.</h1>' +
       '<p class="lede">When you meet, what you committed to try, and where you check in.</p>' +
       '<form class="card" id="login-form"><label for="email">Email</label><input id="email" autocomplete="username">' +
@@ -145,28 +158,39 @@ textarea { min-height: 96px; resize: vertical; }
       '<div class="status" id="login-status"></div></form>';
   }
 
+  function peaceHtml() {
+    var history = journal.peaceHistory || [];
+    var latest = history.length ? history[history.length - 1].value : null;
+    var nums = "";
+    for (var n = 1; n <= 10; n++) nums += '<button type="button" class="peace-n' + (latest === n ? " on" : "") + '" data-peace="' + n + '">' + n + '</button>';
+    var bars = history.slice(-12).map(function (row) {
+      var when = "";
+      try { when = new Date(row.at).toLocaleDateString("en-US", { month: "short", day: "numeric" }); } catch (e) { when = ""; }
+      return '<div class="bar" title="' + esc(when) + '"><span style="height:' + (Number(row.value) * 10) + '%"></span><em>' + esc(row.value) + '</em></div>';
+    }).join("");
+    return '<div class="card"><div class="kicker">Peace Index</div><p>Where is your peace today?</p><div class="peace-nums">' + nums + '</div>' +
+      (bars ? '<div class="peace-bars">' + bars + '</div>' : "") +
+      '<div class="status" id="peace-status"></div></div>';
+  }
+
   function homeHtml() {
     if (!workshop || !workshop.published) {
-      return chrome('<h1>Your workshop is not open yet.</h1><p class="lede">When Luke publishes this month, it will show up here with the room and your journal.</p>');
+      return chrome('<h1>Your workshop is not open yet.</h1><p class="lede">When this month is published, the room will show up here.</p>');
     }
     var line = commitment();
-    var sections = workshop.sections || [];
-    var fields = sections.map(function (section) {
-      return '<label for="s-' + esc(section.id) + '">' + esc(section.title) + '</label><p style="color:var(--muted);margin:0 0 8px;">' + esc(section.prompt) + '</p>' +
-        '<textarea id="s-' + esc(section.id) + '" data-section="' + esc(section.id) + '">' + esc(journal.entries[section.id] || "") + '</textarea>';
-    }).join("");
     return chrome(
       '<p class="kicker" style="color:var(--orange);font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;">' + esc(workshop.monthLabel || "") + '</p>' +
-      '<h1>' + esc(workshop.title) + '</h1>' +
-      '<div class="card"><div class="kicker">When do we meet?</div><h2>' + esc(whenLabel(workshop.startsAt)) + '</h2><p>Two hours. The room opens on this page, under your name.</p>' +
+      '<div class="card"><div class="kicker">When do we meet?</div><h2>' + esc(whenLabel(workshop.startsAt)) + '</h2>' +
       '<div class="row"><button class="btn btn-primary" id="join-room" type="button">Join the room</button></div>' +
       '<div id="room-slot" class="room-slot"></div></div>' +
-      '<form id="journal-form" class="card"><div class="kicker">Your journal</div><p style="margin-bottom:8px;">Private. Write it here during the workshop and come back to the same notes later. Nothing else on this site can read it.</p>' + fields +
-      '<div class="row"><button class="btn btn-primary" type="submit">Save</button><button class="btn btn-secondary" id="print-filled" type="button">Print</button><button class="btn btn-secondary" id="print-blank" type="button">Print blank</button></div>' +
+      peaceHtml() +
+      '<form id="journal-form" class="card"><div class="kicker">Action point</div><p style="margin-bottom:8px;">The one thing you are going to try. Only you can read it.</p>' +
+      '<textarea id="s-commitment" data-section="commitment">' + esc(line) + '</textarea>' +
+      '<div class="row"><button class="btn btn-primary" type="submit">Save</button>' +
+      '<button class="btn btn-secondary" id="open-checkin" type="button">' + (checkedInAt ? "Checked in" : "Check in") + '</button></div>' +
       '<div class="status" id="save-status"></div></form>' +
-      '<div class="card"><div class="kicker">What did I commit to trying?</div>' +
-      (line ? '<p class="commitment">“' + esc(line) + '”</p>' : '<p>Save a commitment above and it will show here.</p>') +
-      '<div class="row"><button class="btn btn-secondary" id="open-checkin" type="button">' + (checkedInAt ? "Checked in" : "Check in") + '</button></div></div>'
+      '<div class="card"><div class="kicker">Tools</div><p>The practice pages, set in Orangery type. Download them and write on paper.</p>' +
+      '<div class="row"><a class="btn btn-secondary" href="https://orangery.pro/greenhouse/leader-greenhouse-tools.pdf">Download the tool book</a></div></div>'
     );
   }
 
@@ -341,6 +365,19 @@ textarea { min-height: 96px; resize: vertical; }
         var status = document.getElementById("save-status");
         status.className = "status show bad";
         status.textContent = error.message;
+      });
+    });
+    document.querySelectorAll("[data-peace]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        api("/greenhouse/peace", { method: "POST", body: { value: Number(button.getAttribute("data-peace")) } }).then(function (data) {
+          journal = data.journal;
+          render();
+        }).catch(function (error) {
+          var status = document.getElementById("peace-status");
+          if (!status) return;
+          status.className = "status show bad";
+          status.textContent = error.message;
+        });
       });
     });
     var mark = document.getElementById("mark-checkin");
