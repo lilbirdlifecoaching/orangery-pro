@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leader Greenhouse</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:ital,wght@0,500;1,500&display=swap" rel="stylesheet">
+<style>
+:root {
+  --char: #121417;
+  --muted: #5c6570;
+  --line: #e6e8eb;
+  --orange: #f07828;
+  --panel: #f7f8fa;
+  --white: #fff;
+  --green: #2f9e4f;
+  --font: "IBM Plex Sans", system-ui, sans-serif;
+  --display: "IBM Plex Serif", Georgia, serif;
+  --brand-name: "Leader Greenhouse";
+}
+* { box-sizing: border-box; }
+body { margin: 0; font-family: var(--font); color: var(--char); background: var(--white); line-height: 1.5; }
+button, input, textarea { font: inherit; }
+a { color: inherit; }
+.app { max-width: 760px; margin: 0 auto; padding: 20px 18px 64px; }
+.top { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 22px; }
+.brand { font-weight: 600; letter-spacing: -0.03em; }
+.brand small { display: block; font-weight: 500; color: var(--muted); letter-spacing: 0.08em; text-transform: uppercase; font-size: 10px; }
+.ghost { border: 0; background: transparent; color: var(--muted); cursor: pointer; padding: 8px; }
+h1 { font-family: var(--display); font-weight: 500; font-size: clamp(32px, 8vw, 46px); letter-spacing: -0.03em; line-height: 1.08; margin: 0 0 8px; }
+.lede { color: var(--muted); margin: 0 0 22px; }
+.card { border: 1px solid var(--line); border-radius: 8px; padding: 16px; margin-bottom: 12px; background: var(--white); }
+.card .kicker { font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--orange); margin-bottom: 6px; }
+.card h2 { font-size: 18px; margin: 0 0 6px; letter-spacing: -0.02em; }
+.card p { margin: 0; color: var(--muted); }
+.commitment { font-family: var(--display); font-size: 22px; line-height: 1.35; color: var(--char); margin: 8px 0 0; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; border-radius: 4px; padding: 12px 14px; border: 1px solid transparent; font-weight: 600; text-decoration: none; cursor: pointer; }
+.btn-primary { background: var(--orange); color: white; }
+.btn-secondary { background: white; border-color: var(--line); color: var(--char); }
+.btn[disabled] { opacity: 0.45; cursor: not-allowed; }
+label { display: block; font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin: 14px 0 6px; }
+input, textarea { width: 100%; border: 1px solid var(--line); border-radius: 4px; padding: 11px 12px; background: white; }
+textarea { min-height: 96px; resize: vertical; }
+.tabs { display: flex; gap: 6px; margin-bottom: 16px; }
+.tabs button { border: 1px solid var(--line); background: white; border-radius: 4px; padding: 8px 10px; cursor: pointer; color: var(--muted); }
+.tabs button.on { background: var(--char); color: white; border-color: var(--char); }
+.status { display: none; margin-top: 12px; padding: 12px; border-radius: 4px; background: var(--panel); color: var(--muted); }
+.status.show { display: block; }
+.status.bad { background: #fff1ee; color: #8a3a2a; }
+.status.good { background: #eef8f0; color: #245c34; }
+.login-note { font-size: 13px; color: var(--muted); background: var(--panel); border-radius: 8px; padding: 12px; }
+.login-note code { font-size: 12px; }
+.mail { background: var(--panel); border-radius: 8px; padding: 16px; white-space: pre-wrap; font-size: 15px; }
+.room-slot { display: none; margin-top: 14px; height: min(70vh, 640px); min-height: 420px; background: var(--char); border-radius: 8px; overflow: hidden; }
+.room-slot.on { display: block; }
+.roster { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.ok { color: var(--green); font-weight: 600; }
+#print-sheet { display: none; }
+@media print {
+  body * { visibility: hidden; }
+  #print-sheet, #print-sheet * { visibility: visible; }
+  #print-sheet { display: block; position: absolute; left: 0; top: 0; width: 100%; padding: 24px; }
+  .no-print { display: none !important; }
+}
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+<div id="print-sheet"></div>
+<script>
+(function () {
+  var BRAND = "Leader Greenhouse";
+  var API = location.hostname.endsWith("workers.dev")
+    ? location.origin
+    : "https://orangery-letters.cwwq46sn7m.workers.dev";
+  var token = localStorage.getItem("gh-token") || "";
+  var user = null;
+  var workshop = null;
+  var journal = { entries: {} };
+  var checkedInAt = null;
+  var roster = [];
+  var view = "home";
+  var mail = null;
+  var wantCheckin = /(?:\?|&)checkin=1/.test(location.search);
+
+  function esc(value) {
+    return String(value == null ? "" : value)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  function api(path, options) {
+    options = options || {};
+    var headers = { "Content-Type": "application/json" };
+    if (token) headers.Authorization = "Bearer " + token;
+    return fetch(API + path, {
+      method: options.method || "GET",
+      headers: headers,
+      body: options.body ? JSON.stringify(options.body) : undefined
+    }).then(function (res) {
+      return res.json().catch(function () { return {}; }).then(function (data) {
+        if (!res.ok) throw new Error(data.error || "Request failed");
+        return data;
+      });
+    });
+  }
+
+  function whenLabel(iso) {
+    try {
+      return new Date(iso).toLocaleString("en-US", {
+        weekday: "long", month: "long", day: "numeric", year: "numeric",
+        hour: "numeric", minute: "2-digit", timeZone: "America/Los_Angeles"
+      }) + " PT";
+    } catch (e) { return iso || "Date to be set"; }
+  }
+
+  function commitment() {
+    return String((journal.entries && journal.entries.commitment) || "").trim();
+  }
+
+  function render() {
+    document.title = BRAND;
+    var root = document.getElementById("app");
+    if (!user) { root.innerHTML = loginHtml(); bindLogin(); return; }
+    if (user.role === "facilitator") { root.innerHTML = facilitatorHtml(); bindFacilitator(); return; }
+    if (wantCheckin || view === "checkin") { root.innerHTML = checkinHtml(); bindMember(); return; }
+    root.innerHTML = homeHtml();
+    bindMember();
+  }
+
+  function chrome(inner) {
+    return '<div class="top"><div class="brand">' + esc(BRAND) + '<small>' + esc(user.name) + '</small></div>' +
+      '<button class="ghost" id="sign-out" type="button">Sign out</button></div>' + inner;
+  }
+
+  function loginHtml() {
+    return '<div class="brand"><small>Orangery</small>' + esc(BRAND) + '</div>' +
+      '<h1>The same place, every month.</h1>' +
+      '<p class="lede">When you meet, what you committed to try, and where you check in.</p>' +
+      '<form class="card" id="login-form"><label for="email">Email</label><input id="email" autocomplete="username">' +
+      '<label for="password">Password</label><input id="password" type="password" autocomplete="current-password">' +
+      '<div class="row"><button class="btn btn-primary" type="submit">Enter</button></div>' +
+      '<div class="status" id="login-status"></div></form>';
+  }
+
+  function homeHtml() {
+    if (!workshop || !workshop.published) {
+      return chrome('<h1>Your workshop is not open yet.</h1><p class="lede">When Luke publishes this month, it will show up here with the room and your journal.</p>');
+    }
+    var line = commitment();
+    var sections = workshop.sections || [];
+    var fields = sections.map(function (section) {
+      return '<label for="s-' + esc(section.id) + '">' + esc(section.title) + '</label><p style="color:var(--muted);margin:0 0 8px;">' + esc(section.prompt) + '</p>' +
+        '<textarea id="s-' + esc(section.id) + '" data-section="' + esc(section.id) + '">' + esc(journal.entries[section.id] || "") + '</textarea>';
+    }).join("");
+    return chrome(
+      '<p class="kicker" style="color:var(--orange);font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;">' + esc(workshop.monthLabel || "") + '</p>' +
+      '<h1>' + esc(workshop.title) + '</h1>' +
+      '<div class="card"><div class="kicker">When do we meet?</div><h2>' + esc(whenLabel(workshop.startsAt)) + '</h2><p>Two hours. The room opens on this page, under your name.</p>' +
+      '<div class="row"><button class="btn btn-primary" id="join-room" type="button">Join the room</button></div>' +
+      '<div id="room-slot" class="room-slot"></div></div>' +
+      '<form id="journal-form" class="card"><div class="kicker">Your journal</div><p style="margin-bottom:8px;">Private. Write it here during the workshop and come back to the same notes later. Nothing else on this site can read it.</p>' + fields +
+      '<div class="row"><button class="btn btn-primary" type="submit">Save</button><button class="btn btn-secondary" id="print-filled" type="button">Print</button><button class="btn btn-secondary" id="print-blank" type="button">Print blank</button></div>' +
+      '<div class="status" id="save-status"></div></form>' +
+      '<div class="card"><div class="kicker">What did I commit to trying?</div>' +
+      (line ? '<p class="commitment">“' + esc(line) + '”</p>' : '<p>Save a commitment above and it will show here.</p>') +
+      '<div class="row"><button class="btn btn-secondary" id="open-checkin" type="button">' + (checkedInAt ? "Checked in" : "Check in") + '</button></div></div>'
+    );
+  }
+
+  function workshopHtml() {
+    var sections = (workshop && workshop.sections) || [];
+    var fields = sections.map(function (section) {
+      return '<label for="s-' + esc(section.id) + '">' + esc(section.title) + '</label><p style="color:var(--muted);margin:0 0 8px;">' + esc(section.prompt) + '</p>' +
+        '<textarea id="s-' + esc(section.id) + '" data-section="' + esc(section.id) + '">' + esc(journal.entries[section.id] || "") + '</textarea>';
+    }).join("");
+    return chrome('<button class="ghost" id="back-home" type="button">← Home</button><h1>Worksheet</h1><p class="lede">' + esc(workshop.objective || "") + '</p>' +
+      '<form id="journal-form" class="card">' + fields +
+      '<div class="row"><button class="btn btn-primary" type="submit">Save</button><button class="btn btn-secondary" id="print-blank" type="button">Print blank</button></div>' +
+      '<div class="status" id="save-status"></div></form>');
+  }
+
+  function journalHtml() {
+    var sections = (workshop && workshop.sections) || [];
+    var items = sections.map(function (section) {
+      var text = journal.entries[section.id] || "";
+      return '<div class="card"><div class="kicker">' + esc(section.title) + '</div>' +
+        (text ? '<p>' + esc(text) + '</p>' : '<p>Nothing written yet.</p>') + '</div>';
+    }).join("");
+    return chrome('<button class="ghost" id="back-home" type="button">← Home</button><h1>Journal</h1><p class="lede">Private. Only you can read this.</p>' + items +
+      '<div class="row"><button class="btn btn-secondary" id="open-workshop" type="button">Edit</button><button class="btn btn-secondary" id="print-filled" type="button">Print filled</button></div>');
+  }
+
+  function checkinHtml() {
+    var line = commitment();
+    return chrome('<button class="ghost" id="back-home" type="button">← Home</button><h1>Your commitment</h1>' +
+      (line ? '<p class="commitment">“' + esc(line) + '”</p>' : '<p class="lede">You have not saved a commitment yet.</p>') +
+      '<div class="row"><button class="btn btn-primary" id="mark-checkin" type="button"' + (line ? "" : " disabled") + '>' +
+      (checkedInAt ? "Checked in" : "I've come back to this") + '</button></div><div class="status" id="check-status"></div>');
+  }
+
+  function facilitatorHtml() {
+    var w = workshop || {};
+    var people = roster.map(function (person) {
+      return '<div class="roster"><div><strong>' + esc(person.name) + '</strong><div style="color:var(--muted);font-size:13px;">' + esc(person.email) + '</div></div><div class="' + (person.checkedInAt ? "ok" : "") + '">' + (person.checkedInAt ? "Checked in" : "Not yet") + '</div></div>';
+    }).join("") || '<p>No members yet.</p>';
+    return chrome('<h1>January cohort</h1><p class="lede">Publish the workshop, then Alex can join and write a commitment. You can see who checked in. You cannot read the journal.</p>' +
+      '<form id="workshop-form" class="card"><div class="kicker">Workshop</div>' +
+      '<label for="title">Title</label><input id="title" value="' + esc(w.title || "") + '">' +
+      '<label for="month">Month</label><input id="month" value="' + esc(w.monthLabel || "") + '">' +
+      '<label for="when">Starts (ISO)</label><input id="when" value="' + esc(w.startsAt || "") + '">' +
+      '<label for="call">Standing room link</label><input id="call" value="' + esc(w.callUrl || "https://orangery.daily.co/Leader-Greenhouse") + '">' +
+      '<p style="color:var(--muted);margin:0 0 14px;">One room for all twelve meetings. People can enter only while they are signed in here.</p>' +
+      '<div class="row"><button class="btn btn-secondary" id="join-room" type="button">Join the room</button></div>' +
+      '<div id="room-slot" class="room-slot"></div>' +
+      '<label for="subject">Midpoint subject</label><input id="subject" value="' + esc(w.emailSubject || "") + '">' +
+      '<label for="intro">Midpoint note</label><textarea id="intro">' + esc(w.emailIntro || "") + '</textarea>' +
+      '<div class="row"><button class="btn btn-primary" type="submit">' + (w.published ? "Save" : "Publish workshop") + '</button>' +
+      (w.published ? '<button class="btn btn-secondary" id="unpublish" type="button">Unpublish</button>' : "") +
+      '<button class="btn btn-secondary" id="midpoint" type="button">Advance to midpoint email</button></div>' +
+      '<div class="status" id="fac-status"></div></form>' +
+      (mail ? '<div class="card"><div class="kicker">Email to ' + esc(mail.to) + '</div><h2>' + esc(mail.subject) + '</h2><div class="mail">' + esc(mail.text) + '</div><div class="row"><a class="btn btn-primary" href="' + esc(mail.checkinUrl) + '">Open the check-in link</a></div></div>' : "") +
+      '<div class="card"><div class="kicker">Who checked in</div>' + people + '</div>');
+  }
+
+  function bindLogin() {
+    document.getElementById("login-form").addEventListener("submit", function (event) {
+      event.preventDefault();
+      var status = document.getElementById("login-status");
+      api("/greenhouse/login", {
+        method: "POST",
+        body: {
+          email: document.getElementById("email").value,
+          password: document.getElementById("password").value
+        }
+      }).then(function (data) {
+        token = data.token;
+        localStorage.setItem("gh-token", token);
+        user = data.user;
+        return refresh();
+      }).catch(function (error) {
+        status.className = "status show bad";
+        status.textContent = error.message;
+      });
+    });
+  }
+
+  function bindRoom() {
+    var button = document.getElementById("join-room");
+    var slot = document.getElementById("room-slot");
+    if (!button || !slot) return;
+    var call = null;
+    button.addEventListener("click", function () {
+      if (call) {
+        call.leave();
+        return;
+      }
+      if (slot.getAttribute("data-live") === "1") return;
+      slot.setAttribute("data-live", "1");
+      button.disabled = true;
+      button.textContent = "Opening the room";
+      api("/greenhouse/room", { method: "POST", body: {} }).then(function (data) {
+        slot.className = "room-slot on";
+        function start() {
+          call = window.Daily.createFrame(slot, {
+            showLeaveButton: true,
+            iframeStyle: { width: "100%", height: "100%", border: "0", borderRadius: "8px" }
+          });
+          call.on("left-meeting", function () {
+            var finished = call;
+            call = null;
+            if (finished) finished.destroy();
+            roomReset(slot, button);
+          });
+          call.join({ url: data.url, token: data.token });
+          button.disabled = false;
+          button.textContent = "Leave the room";
+        }
+        if (window.Daily) start();
+        else {
+          var script = document.createElement("script");
+          script.src = "https://unpkg.com/@daily-co/daily-js";
+          script.crossOrigin = "anonymous";
+          script.onload = start;
+          script.onerror = function () { roomFailed(slot, button, "The room could not load."); };
+          document.head.appendChild(script);
+        }
+      }).catch(function (error) {
+        roomFailed(slot, button, error.message);
+      });
+    });
+  }
+
+  function roomReset(slot, button) {
+    slot.setAttribute("data-live", "0");
+    slot.className = "room-slot";
+    slot.innerHTML = "";
+    button.disabled = false;
+    button.textContent = "Join the room";
+    var status = document.getElementById("room-status");
+    if (status) status.className = "status";
+  }
+
+  function roomFailed(slot, button, message) {
+    roomReset(slot, button);
+    var status = document.getElementById("room-status");
+    if (!status) {
+      status = document.createElement("div");
+      status.id = "room-status";
+      status.className = "status show bad";
+      button.parentNode.appendChild(status);
+    }
+    status.className = "status show bad";
+    status.textContent = message;
+  }
+
+  function bindMember() {
+    signOut();
+    bindRoom();
+    var back = document.getElementById("back-home");
+    if (back) back.addEventListener("click", function () { wantCheckin = false; view = "home"; render(); });
+    var openWorkshop = document.getElementById("open-workshop");
+    if (openWorkshop) openWorkshop.addEventListener("click", function () { view = "workshop"; render(); });
+    var openJournal = document.getElementById("open-journal");
+    if (openJournal) openJournal.addEventListener("click", function () { view = "journal"; render(); });
+    var openCheckin = document.getElementById("open-checkin");
+    if (openCheckin) openCheckin.addEventListener("click", function () { view = "checkin"; render(); });
+    var form = document.getElementById("journal-form");
+    if (form) form.addEventListener("submit", function (event) {
+      event.preventDefault();
+      var entries = {};
+      form.querySelectorAll("[data-section]").forEach(function (field) { entries[field.getAttribute("data-section")] = field.value; });
+      api("/greenhouse/journal", { method: "PUT", body: { entries: entries } }).then(function (data) {
+        journal = data.journal;
+        var status = document.getElementById("save-status");
+        status.className = "status show good";
+        status.textContent = "Saved.";
+      }).catch(function (error) {
+        var status = document.getElementById("save-status");
+        status.className = "status show bad";
+        status.textContent = error.message;
+      });
+    });
+    var mark = document.getElementById("mark-checkin");
+    if (mark) mark.addEventListener("click", function () {
+      api("/greenhouse/checkin", { method: "POST", body: {} }).then(function (data) {
+        checkedInAt = data.checkedInAt;
+        var status = document.getElementById("check-status");
+        status.className = "status show good";
+        status.textContent = "Checked in. Luke can see that you came back, not what you wrote.";
+        mark.textContent = "Checked in";
+      });
+    });
+    var filled = document.getElementById("print-filled");
+    if (filled) filled.addEventListener("click", function () { printWorkbook(false); });
+    var blank = document.getElementById("print-blank");
+    if (blank) blank.addEventListener("click", function () { printWorkbook(true); });
+  }
+
+  function bindFacilitator() {
+    signOut();
+    bindRoom();
+    document.getElementById("workshop-form").addEventListener("submit", function (event) {
+      event.preventDefault();
+      saveWorkshop(true);
+    });
+    var unpublish = document.getElementById("unpublish");
+    if (unpublish) unpublish.addEventListener("click", function () { saveWorkshop(false); });
+    document.getElementById("midpoint").addEventListener("click", function () {
+      api("/greenhouse/midpoint", { method: "POST", body: {} }).then(function (data) {
+        mail = data;
+        render();
+      }).catch(function (error) {
+        var status = document.getElementById("fac-status");
+        status.className = "status show bad";
+        status.textContent = error.message;
+      });
+    });
+  }
+
+  function saveWorkshop(published) {
+    api("/greenhouse/workshop", {
+      method: "PUT",
+      body: {
+        title: document.getElementById("title").value,
+        monthLabel: document.getElementById("month").value,
+        startsAt: document.getElementById("when").value,
+        callUrl: document.getElementById("call").value,
+        emailSubject: document.getElementById("subject").value,
+        emailIntro: document.getElementById("intro").value,
+        published: published
+      }
+    }).then(function (data) {
+      workshop = data.workshop;
+      render();
+    }).catch(function (error) {
+      var status = document.getElementById("fac-status");
+      status.className = "status show bad";
+      status.textContent = error.message;
+    });
+  }
+
+  function signOut() {
+    var button = document.getElementById("sign-out");
+    if (!button) return;
+    button.addEventListener("click", function () {
+      token = "";
+      user = null;
+      localStorage.removeItem("gh-token");
+      render();
+    });
+  }
+
+  function printWorkbook(blank) {
+    var sections = (workshop && workshop.sections) || [];
+    document.getElementById("print-sheet").innerHTML = '<p style="letter-spacing:.12em;text-transform:uppercase;font-size:12px;color:#5c6570;">' + esc(BRAND) + ' · ' + esc((workshop && workshop.monthLabel) || "") + '</p><h1 style="font-family:Georgia,serif;font-weight:500;">' + esc((workshop && workshop.title) || "Journal") + '</h1>' +
+      sections.map(function (section) {
+        var text = blank ? "" : (journal.entries[section.id] || "");
+        return '<h2 style="font-size:16px;margin-top:28px;">' + esc(section.title) + '</h2><p>' + esc(section.prompt) + '</p><div style="min-height:90px;border-bottom:1px solid #ccc;white-space:pre-wrap;">' + esc(text) + '</div>';
+      }).join("");
+    window.print();
+  }
+
+  function refresh() {
+    var jobs = [api("/greenhouse/workshop").then(function (data) { workshop = data.workshop; })];
+    if (user.role === "member") {
+      jobs.push(api("/greenhouse/journal").then(function (data) {
+        journal = data.journal || { entries: {} };
+        checkedInAt = data.checkedInAt;
+      }));
+    } else {
+      jobs.push(api("/greenhouse/roster").then(function (data) { roster = data.members || []; }));
+    }
+    return Promise.all(jobs).then(render).catch(function (error) {
+      document.getElementById("app").innerHTML = '<h1>Greenhouse is not connected.</h1><p class="lede">' + esc(error.message) + '</p><p class="lede">The letters worker needs the latest code deployed.</p>';
+    });
+  }
+
+  if (token) {
+    api("/greenhouse/me").then(function (data) {
+      user = data.user;
+      return refresh();
+    }).catch(function () {
+      token = "";
+      localStorage.removeItem("gh-token");
+      render();
+    });
+  } else render();
+})();
+</script>
+</body>
+</html>
