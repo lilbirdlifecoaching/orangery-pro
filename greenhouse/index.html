@@ -190,7 +190,8 @@ textarea { min-height: 96px; resize: vertical; }
       '<button class="btn btn-secondary" id="open-checkin" type="button">' + (checkedInAt ? "Checked in" : "Check in") + '</button></div>' +
       '<div class="status" id="save-status"></div></form>' +
       '<div class="card"><div class="kicker">Tools</div><p>The practice pages, set in Orangery type. Download them and write on paper.</p>' +
-      '<div class="row"><a class="btn btn-secondary" href="https://orangery.pro/greenhouse/leader-greenhouse-tools.pdf">Download the tool book</a></div></div>'
+      '<div class="row"><button class="btn btn-secondary" id="download-tools" type="button">Download the tool book</button></div>' +
+      '<div class="status" id="tools-status"></div></div>'
     );
   }
 
@@ -363,6 +364,29 @@ textarea { min-height: 96px; resize: vertical; }
         status.textContent = "Saved.";
       }).catch(function (error) {
         var status = document.getElementById("save-status");
+        status.className = "status show bad";
+        status.textContent = error.message;
+      });
+    });
+    var download = document.getElementById("download-tools");
+    if (download) download.addEventListener("click", function () {
+      download.disabled = true;
+      fetch(API + "/greenhouse/tools.pdf", { headers: { Authorization: "Bearer " + token } }).then(function (res) {
+        if (!res.ok) throw new Error("The tool book could not be downloaded.");
+        return res.blob();
+      }).then(function (blob) {
+        var url = URL.createObjectURL(blob);
+        var link = document.createElement("a");
+        link.href = url;
+        link.download = "leader-greenhouse-tools.pdf";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        download.disabled = false;
+      }).catch(function (error) {
+        download.disabled = false;
+        var status = document.getElementById("tools-status");
+        if (!status) return;
         status.className = "status show bad";
         status.textContent = error.message;
       });
