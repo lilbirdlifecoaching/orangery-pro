@@ -10,6 +10,8 @@
 //           and carries on any send that hit the daily cap
 
 import studioHtml from "./studio.html";
+import greenhouseHtml from "./greenhouse.html";
+import { handleGreenhouse } from "./greenhouse.js";
 import { parseVoiceOrder, voiceMarkdown, SAMPLE_ORDER } from "./voices.js";
 import {
   escapeHtml,
@@ -62,6 +64,20 @@ export default {
             "Referrer-Policy": "no-referrer"
           }
         });
+      }
+
+      if (path === "/greenhouse" && method === "GET") {
+        return new Response(greenhouseHtml, {
+          headers: {
+            "Content-Type": "text/html; charset=utf-8",
+            "Cache-Control": "no-store",
+            "Referrer-Policy": "no-referrer"
+          }
+        });
+      }
+
+      if (path.startsWith("/greenhouse/")) {
+        return withCors(await handleGreenhouse(path, method, request, env), request, env);
       }
 
       if (path.startsWith("/admin/")) return await handleAdmin(path, request, env, ctx);
@@ -136,7 +152,7 @@ function letterUrl(env, slug) {
 // ── CORS and responses ────────────────────────────────────────────────────────
 
 function isAllowedOrigin(origin, env) {
-  if (!origin) return false;
+  if (!origin || origin === "null") return origin === "null";
   const configured = String(env.ALLOWED_ORIGINS || "").split(",").map((s) => s.trim()).filter(Boolean);
   if (configured.includes("*") || configured.includes(origin)) return true;
   let host = "";
@@ -152,8 +168,8 @@ function withCors(response, request, env) {
   const origin = request.headers.get("Origin");
   if (origin && isAllowedOrigin(origin, env)) {
     response.headers.set("Access-Control-Allow-Origin", origin);
-    response.headers.set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
-    response.headers.set("Access-Control-Allow-Headers", "Content-Type");
+    response.headers.set("Access-Control-Allow-Methods", "GET, POST, PUT, OPTIONS");
+    response.headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization");
     response.headers.append("Vary", "Origin");
   }
   return response;

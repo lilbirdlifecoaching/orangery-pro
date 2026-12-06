@@ -27,6 +27,9 @@ npx wrangler whoami 2>/dev/null | grep -q "associated with the email" || npx wra
 say_step "Updating the database"
 npx wrangler d1 migrations apply orangery-letters --remote || finish "Database update failed. Send Claude a screenshot of this window." 1
 
+say_step "Copying the Greenhouse page into the Worker"
+cp ../greenhouse/index.html src/greenhouse.html || finish "Couldn't copy greenhouse/index.html. Send Claude a screenshot of this window." 1
+
 say_step "Deploying the Worker"
 npx wrangler deploy || finish "Deploy failed. Send Claude a screenshot of this window." 1
 

@@ -16,6 +16,11 @@ database_name = "orangery-letters"
 database_id = "8f70bd6f-d309-456a-8436-12b6353b364f"
 migrations_dir = "migrations"
 
+# Leader Greenhouse tool book (leader-greenhouse-tools.pdf).
+[[r2_buckets]]
+binding = "TOOLS"
+bucket_name = "orangery-greenhouse"
+
 # Every 10 minutes: send letters whose scheduled time has come, and carry on any
 # send still queued because it hit the daily cap.
 [triggers]
