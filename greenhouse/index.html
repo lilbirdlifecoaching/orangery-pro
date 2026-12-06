@@ -133,10 +133,11 @@ textarea { min-height: 96px; resize: vertical; }
     document.title = BRAND;
     var root = document.getElementById("app");
     if (!user) { root.innerHTML = loginHtml(); bindLogin(); return; }
-    if (user.role === "facilitator") { root.innerHTML = facilitatorHtml(); bindFacilitator(); return; }
-    if (wantCheckin || view === "checkin") { root.innerHTML = checkinHtml(); bindMember(); return; }
+    if (user.role === "facilitator") { root.innerHTML = facilitatorHtml(); bindFacilitator(); bindPassword(); return; }
+    if (wantCheckin || view === "checkin") { root.innerHTML = checkinHtml(); bindMember(); bindPassword(); return; }
     root.innerHTML = homeHtml();
     bindMember();
+    bindPassword();
   }
 
   function grove() {
@@ -145,7 +146,12 @@ textarea { min-height: 96px; resize: vertical; }
 
   function chrome(inner) {
     return grove() + '<div class="top"><div class="brand">' + esc(BRAND) + '<small>' + esc(user.name) + '</small></div>' +
-      '<button class="ghost" id="sign-out" type="button">Sign out</button></div>' + inner;
+      '<button class="ghost" id="sign-out" type="button">Sign out</button></div>' + inner +
+      '<form id="password-form" class="card"><div class="kicker">Password</div><p>Change the password from your email to one only you know.</p>' +
+      '<label for="pw-current">Current password</label><input id="pw-current" type="password" autocomplete="current-password">' +
+      '<label for="pw-next">New password</label><input id="pw-next" type="password" autocomplete="new-password">' +
+      '<div class="row"><button class="btn btn-secondary" type="submit">Change password</button></div>' +
+      '<div class="status" id="pw-status"></div></form>';
   }
 
   function loginHtml() {
@@ -252,11 +258,10 @@ textarea { min-height: 96px; resize: vertical; }
       '<button class="btn btn-secondary" id="midpoint" type="button">Advance to midpoint email</button></div>' +
       '<div class="status" id="fac-status"></div></form>' +
       (mail ? '<div class="card"><div class="kicker">Email to ' + esc(mail.to) + '</div><h2>' + esc(mail.subject) + '</h2><div class="mail">' + esc(mail.text) + '</div><div class="row"><a class="btn btn-primary" href="' + esc(mail.checkinUrl) + '">Open the check-in link</a></div></div>' : "") +
-      '<form id="add-member" class="card"><div class="kicker">People</div><p>Add someone who should sign in at orangery.pro/greenhouse. You choose the password and send it to them.</p>' +
+      '<form id="add-member" class="card"><div class="kicker">People</div><p>Add their name and email. They get a sign-in password by email and can change it after they sign in.</p>' +
       '<label for="member-name">Name</label><input id="member-name" autocomplete="off">' +
       '<label for="member-email">Email</label><input id="member-email" type="email" autocomplete="off">' +
-      '<label for="member-password">Password they will type</label><input id="member-password" type="text" autocomplete="off">' +
-      '<div class="row"><button class="btn btn-primary" type="submit">Add to the Greenhouse</button></div>' +
+      '<div class="row"><button class="btn btn-primary" type="submit">Email a sign-in</button></div>' +
       '<div class="status" id="add-status"></div></form>' +
       '<div class="card" id="roster-card"><div class="kicker">Who checked in</div>' + people + '</div>');
   }
@@ -427,6 +432,29 @@ textarea { min-height: 96px; resize: vertical; }
     });
   }
 
+  function bindPassword() {
+    var form = document.getElementById("password-form");
+    if (!form) return;
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+      var status = document.getElementById("pw-status");
+      api("/greenhouse/password", {
+        method: "POST",
+        body: {
+          current: document.getElementById("pw-current").value,
+          next: document.getElementById("pw-next").value
+        }
+      }).then(function () {
+        form.reset();
+        status.className = "status show good";
+        status.textContent = "Password changed.";
+      }).catch(function (error) {
+        status.className = "status show bad";
+        status.textContent = error.message;
+      });
+    });
+  }
+
   function bindFacilitator() {
     signOut();
     bindRoom();
@@ -443,10 +471,9 @@ textarea { min-height: 96px; resize: vertical; }
       var status = document.getElementById("add-status");
       var name = document.getElementById("member-name").value;
       var email = document.getElementById("member-email").value;
-      var password = document.getElementById("member-password").value;
-      api("/greenhouse/members", { method: "POST", body: { name: name, email: email, password: password } }).then(function (data) {
+      api("/greenhouse/members", { method: "POST", body: { name: name, email: email } }).then(function (data) {
         status.className = "status show good";
-        status.textContent = data.member.name + " can sign in at orangery.pro/greenhouse with " + data.member.email + " and the password you set.";
+        status.textContent = "Emailed a sign-in password to " + data.member.name + " at " + data.member.email + ". They can change it after they sign in.";
         document.getElementById("member-name").value = "";
         document.getElementById("member-email").value = "";
         return api("/greenhouse/roster");
