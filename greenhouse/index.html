@@ -151,7 +151,7 @@ textarea { min-height: 96px; resize: vertical; }
   function loginHtml() {
     return grove() + '<div class="brand"><small>Orangery</small>' + esc(BRAND) + '</div>' +
       '<h1>The same place, every month.</h1>' +
-      '<p class="lede">When you meet, what you committed to try, and where you check in.</p>' +
+      '<p class="lede">The next call, what you committed to try, and where you check in.</p>' +
       '<form class="card" id="login-form"><label for="email">Email</label><input id="email" autocomplete="username">' +
       '<label for="password">Password</label><input id="password" type="password" autocomplete="current-password">' +
       '<div class="row"><button class="btn btn-primary" type="submit">Enter</button></div>' +
@@ -180,7 +180,8 @@ textarea { min-height: 96px; resize: vertical; }
     var line = commitment();
     return chrome(
       '<p class="kicker" style="color:var(--orange);font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;">' + esc(workshop.monthLabel || "") + '</p>' +
-      '<div class="card"><div class="kicker">When do we meet?</div><h2>' + esc(whenLabel(workshop.startsAt)) + '</h2>' +
+      '<div class="card"><div class="kicker">Next call</div><h2>' + esc(whenLabel(workshop.startsAt)) + '</h2>' +
+      '<p>This is the next Leader Greenhouse session. The room opens on this page.</p>' +
       '<div class="row"><button class="btn btn-primary" id="join-room" type="button">Join the room</button></div>' +
       '<div id="room-slot" class="room-slot"></div></div>' +
       '<form id="journal-form" class="card"><div class="kicker">Action point</div><p style="margin-bottom:8px;">The one thing you are going to try. Only you can read it.</p>' +
@@ -230,14 +231,16 @@ textarea { min-height: 96px; resize: vertical; }
     var people = roster.map(function (person) {
       return '<div class="roster"><div><strong>' + esc(person.name) + '</strong><div style="color:var(--muted);font-size:13px;">' + esc(person.email) + '</div></div><div class="' + (person.checkedInAt ? "ok" : "") + '">' + (person.checkedInAt ? "Checked in" : "Not yet") + '</div></div>';
     }).join("") || '<p>No members yet.</p>';
-    return chrome('<h1>January cohort</h1><p class="lede">Publish the workshop, then Alex can join and write a commitment. You can see who checked in. You cannot read the journal.</p>' +
+    return chrome('<h1>Leader Greenhouse</h1><p class="lede">Set the next call, add the people who should be there, and see who checked in. You cannot read what they write.</p>' +
+      '<div class="card"><div class="kicker">Next call</div><h2>' + esc(whenLabel(w.startsAt)) + '</h2><p>Members see this date as the next call.</p></div>' +
       '<div class="card"><div class="kicker">Tools</div><p>The practice pages for the cohort. This opens the book from the signed-in library.</p>' +
       '<div class="row"><button class="btn btn-secondary" id="download-tools" type="button">Download the tool book</button></div>' +
       '<div class="status" id="tools-status"></div></div>' +
       '<form id="workshop-form" class="card"><div class="kicker">Workshop</div>' +
       '<label for="title">Title</label><input id="title" value="' + esc(w.title || "") + '">' +
       '<label for="month">Month</label><input id="month" value="' + esc(w.monthLabel || "") + '">' +
-      '<label for="when">Starts (ISO)</label><input id="when" value="' + esc(w.startsAt || "") + '">' +
+      '<label for="when">Next call time</label><input id="when" value="' + esc(w.startsAt || "") + '">' +
+      '<p style="color:var(--muted);margin:-6px 0 14px;">This is the moment members see under Next call. It is stored in UTC, for example 2027-01-14T17:00:00.000Z, which is 9:00 AM Pacific.</p>' +
       '<label for="call">Standing room link</label><input id="call" value="' + esc(w.callUrl || "https://orangery.daily.co/Leader-Greenhouse") + '">' +
       '<p style="color:var(--muted);margin:0 0 14px;">One room for all twelve meetings. People can enter only while they are signed in here.</p>' +
       '<div class="row"><button class="btn btn-secondary" id="join-room" type="button">Join the room</button></div>' +
@@ -249,7 +252,13 @@ textarea { min-height: 96px; resize: vertical; }
       '<button class="btn btn-secondary" id="midpoint" type="button">Advance to midpoint email</button></div>' +
       '<div class="status" id="fac-status"></div></form>' +
       (mail ? '<div class="card"><div class="kicker">Email to ' + esc(mail.to) + '</div><h2>' + esc(mail.subject) + '</h2><div class="mail">' + esc(mail.text) + '</div><div class="row"><a class="btn btn-primary" href="' + esc(mail.checkinUrl) + '">Open the check-in link</a></div></div>' : "") +
-      '<div class="card"><div class="kicker">Who checked in</div>' + people + '</div>');
+      '<form id="add-member" class="card"><div class="kicker">People</div><p>Add someone who should sign in at orangery.pro/greenhouse. You choose the password and send it to them.</p>' +
+      '<label for="member-name">Name</label><input id="member-name" autocomplete="off">' +
+      '<label for="member-email">Email</label><input id="member-email" type="email" autocomplete="off">' +
+      '<label for="member-password">Password they will type</label><input id="member-password" type="text" autocomplete="off">' +
+      '<div class="row"><button class="btn btn-primary" type="submit">Add to the Greenhouse</button></div>' +
+      '<div class="status" id="add-status"></div></form>' +
+      '<div class="card" id="roster-card"><div class="kicker">Who checked in</div>' + people + '</div>');
   }
 
   function bindLogin() {
@@ -428,6 +437,34 @@ textarea { min-height: 96px; resize: vertical; }
     });
     var unpublish = document.getElementById("unpublish");
     if (unpublish) unpublish.addEventListener("click", function () { saveWorkshop(false); });
+    var addForm = document.getElementById("add-member");
+    if (addForm) addForm.addEventListener("submit", function (event) {
+      event.preventDefault();
+      var status = document.getElementById("add-status");
+      var name = document.getElementById("member-name").value;
+      var email = document.getElementById("member-email").value;
+      var password = document.getElementById("member-password").value;
+      api("/greenhouse/members", { method: "POST", body: { name: name, email: email, password: password } }).then(function (data) {
+        status.className = "status show good";
+        status.textContent = data.member.name + " can sign in at orangery.pro/greenhouse with " + data.member.email + " and the password you set.";
+        document.getElementById("member-name").value = "";
+        document.getElementById("member-email").value = "";
+        return api("/greenhouse/roster");
+      }).then(function (data) {
+        if (!data) return;
+        roster = data.members || [];
+        var list = document.getElementById("roster-card");
+        if (list) {
+          var people = roster.map(function (person) {
+            return '<div class="roster"><div><strong>' + esc(person.name) + '</strong><div style="color:var(--muted);font-size:13px;">' + esc(person.email) + '</div></div><div class="' + (person.checkedInAt ? "ok" : "") + '">' + (person.checkedInAt ? "Checked in" : "Not yet") + '</div></div>';
+          }).join("") || "<p>No members yet.</p>";
+          list.innerHTML = '<div class="kicker">Who checked in</div>' + people;
+        }
+      }).catch(function (error) {
+        status.className = "status show bad";
+        status.textContent = error.message;
+      });
+    });
     document.getElementById("midpoint").addEventListener("click", function () {
       api("/greenhouse/midpoint", { method: "POST", body: {} }).then(function (data) {
         mail = data;
