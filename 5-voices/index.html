@@ -33,10 +33,8 @@ h1 { font-family: var(--display); font-weight: 500; font-size: clamp(32px, 6vw, 
 .btn { display: inline-flex; align-items: center; justify-content: center; border-radius: 4px; padding: 12px 14px; border: 1px solid transparent; font-weight: 600; text-decoration: none; }
 .btn-primary { background: var(--rust); color: white; }
 .btn-secondary { background: white; border-color: var(--line); }
-.reader { background: white; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; min-height: 78vh; }
-.reader iframe { display: block; width: 100%; height: 78vh; border: 0; background: white; }
-.note { margin: 14px 0 0; font-size: 13px; color: var(--muted); }
-.note a { color: var(--rust); }
+.pages { display: flex; flex-direction: column; gap: 16px; }
+.pages img { display: block; width: 100%; height: auto; background: white; border: 1px solid var(--line); border-radius: 8px; }
 </style>
 </head>
 <body>
@@ -52,10 +50,20 @@ h1 { font-family: var(--display); font-weight: 500; font-size: clamp(32px, 6vw, 
       <a class="btn btn-primary" href="5-Voices-Practical-Guide.pdf">Open the guide</a>
       <a class="btn btn-secondary" href="5-Voices-Practical-Guide.pdf" download>Download the PDF</a>
     </div>
-    <div class="reader">
-      <iframe src="5-Voices-Practical-Guide.pdf" title="5 Voices: A Practical Guide"></iframe>
+    <div class="pages">
+      <img src="pages/page-01.jpg" alt="Page 1. What 5 Voices is, and the five names.">
+      <img src="pages/page-02.jpg" alt="Page 2. The core assumptions and voice order.">
+      <img src="pages/page-03.jpg" alt="Page 3. How two people with the same first voice can still differ, and the Nurturer.">
+      <img src="pages/page-04.jpg" alt="Page 4. The Creative and the Guardian.">
+      <img src="pages/page-05.jpg" alt="Page 5. The Connector and the Pioneer.">
+      <img src="pages/page-06.jpg" alt="Page 6. How common each voice is, and two patterns across them.">
+      <img src="pages/page-07.jpg" alt="Page 7. Loud and quiet voices, and the fifth voice.">
+      <img src="pages/page-08.jpg" alt="Page 8. Where voices clash and how they complete each other.">
+      <img src="pages/page-09.jpg" alt="Page 9. The pattern underneath a team.">
+      <img src="pages/page-10.jpg" alt="Page 10. How future and present voices meet, and how to map a team.">
+      <img src="pages/page-11.jpg" alt="Page 11. Reflection questions.">
+      <img src="pages/page-12.jpg" alt="Page 12. Sources.">
     </div>
-    <p class="note">If the pages do not appear above, <a href="5-Voices-Practical-Guide.pdf">open the guide in this tab</a>.</p>
   </div>
 </body>
 </html>
