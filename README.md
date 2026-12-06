@@ -1,5 +1,7 @@
 # orangery-pro
 
+**Before changing anything, read `AGENTS.md`.** Every change is logged in `docs/ORANGERY-UPDATE-LOG.md`.
+
 Static site for `orangery.pro`, focused on leadership coaching for people stepping into workplace leadership.
 
 ## Repo structure

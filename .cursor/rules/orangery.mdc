@@ -1,0 +1,11 @@
+---
+description: Orangery repo rules: log every change, push before deploying
+alwaysApply: true
+---
+
+Follow `AGENTS.md` at the repo root. In short:
+
+1. Log every change in `docs/ORANGERY-UPDATE-LOG.md` in the same session: a dated entry at the top, `## YYYY-MM-DD (Cursor)`, one bullet per change with a status label (`built in repo`, `deployed`, `deployment unverified`, `to do`).
+2. GitHub `main` is the source of truth. Commit and push to `main` before running any `wrangler deploy`. Never deploy a worker from unpushed files.
+3. `greenhouse/index.html` and `letters/src/greenhouse.html` must stay identical.
+4. Never commit secrets.
