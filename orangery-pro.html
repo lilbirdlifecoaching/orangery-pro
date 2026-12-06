@@ -653,6 +653,24 @@ nav {
 
 .resource-shell {
   margin-top: 38px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.tool-more {
+  margin-top: 18px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.tool-more a {
+  color: var(--rust);
+  text-decoration: none;
+}
+
+.tool-more a:hover {
+  text-decoration: underline;
 }
 
 .resource-card {
@@ -1716,6 +1734,7 @@ footer {
               </div>
             </div>
           </div>
+          <p class="tool-more"><a href="5-voices/">Read the free practical guide →</a></p>
         </article>
       </div>
     </div>
@@ -1777,9 +1796,9 @@ footer {
 
   <section class="stone-section" id="resource">
     <div class="section-inner">
-      <span class="eyebrow">Free resource</span>
-      <h2 class="section-headline">Need a clearer read on a tricky work relationship? Use the <em>Relational Dynamics</em> tool.</h2>
-      <p class="section-sub">This free resource helps you think through how your wiring meets someone you lead, a peer, or the person who leads you. It gives you a coaching-style mirror with practical reflection, political awareness, and real next-step thinking.</p>
+      <span class="eyebrow">Free resources</span>
+      <h2 class="section-headline">Look at the people side before you <em>book anything.</em></h2>
+      <p class="section-sub">A short guide to 5 Voices, and a mirror for one work relationship. Both are free. Use the one that matches the question you actually have.</p>
 
       <div class="resource-shell">
         <div class="resource-card fade-up">
@@ -1797,6 +1816,22 @@ footer {
             <a class="btn-primary" href="relationship-dynamic-orangery.html">Try the free tool -></a>
             <a class="btn-secondary" href="relationship-dynamic-orangery.html?relationship=leadUp">Open the leading-up version</a>
             <p class="resource-note">A workplace coaching mirror for preparing conversations, noticing politics, and choosing wiser next moves without slipping into generic personality advice.</p>
+          </div>
+        </div>
+
+        <div class="resource-card fade-up" id="voices">
+          <div>
+            <h3>A practical guide to <em>5 Voices</em></h3>
+            <p>What the five voices are, how a voice order works, and how to use the language with the people you lead. Twelve pages, free to read on the page or take with you.</p>
+            <div class="resource-meta">
+              <span class="resource-pill">Free to read</span>
+              <span class="resource-pill">12 pages</span>
+              <span class="resource-pill">For teams</span>
+            </div>
+          </div>
+          <div class="resource-actions">
+            <a class="btn-primary" href="5-voices/">Read the guide -></a>
+            <a class="btn-secondary" href="5-voices/5-Voices-Practical-Guide.pdf">Download the PDF</a>
           </div>
         </div>
       </div>
@@ -2042,7 +2077,8 @@ footer {
         <a href="#offer">Offer</a>
         <a href="#topics">Topics</a>
         <a href="#tools">Tools</a>
-        <a href="#resource">Free tool</a>
+        <a href="#resource">Free resources</a>
+        <a href="5-voices/">5 Voices guide</a>
         <a href="#booking">Start</a>
         <a href="#faq">FAQ</a>
         <a href="#writing">Writing</a>
