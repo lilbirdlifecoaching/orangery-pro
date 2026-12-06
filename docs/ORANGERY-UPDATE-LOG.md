@@ -34,7 +34,10 @@ Log every change that touches pricing, booking, the worker, the database, Greenh
 - `letters/deploy.command` can freeze silently at "Checking your Cloudflare sign-in". Deploy with the Terminal commands above until it's fixed.
 
 **To do**
-- Change the Greenhouse facilitator password from the starter one, and remove the "Alex Chen" test member, before inviting real members.
-- Greenhouse passwords are stored as plain text. Hash them.
+- Change the Greenhouse facilitator password from the starter one before inviting real members (Luke, in Greenhouse).
+- Greenhouse has no way to remove a member, so the "Alex Chen" test account can't be removed yet. Add remove-member to the facilitator view, and stop the code seeding Alex (and the facilitator) with known starter passwords.
+- The midpoint email only goes to the first member alphabetically (a prototype leftover; its error text still names Alex). Make it send to every member with a saved commitment.
+- Greenhouse passwords are stored as plain text. Hash them, upgrading existing ones on next sign-in.
+- Fix `letters/deploy.command` freezing silently at the Cloudflare sign-in check.
 - Retire beehiiv once Letters has run a while (delete the beehiiv API key in the old "5 Voices Lead Capture" script and remove its trigger).
 - Update `orangery-pro-build-notes.md`, which predates Letters and Greenhouse.
