@@ -23,7 +23,7 @@
 * { box-sizing: border-box; }
 body { margin: 0; font-family: var(--font); color: var(--char); background: #f4f1ea; line-height: 1.5; }
 .app { position: relative; }
-.grove { position: absolute; top: 8px; right: 8px; width: 128px; height: 180px; pointer-events: none; opacity: 0.9; }
+.grove { display: block; width: 100%; height: 168px; object-fit: cover; object-position: center 42%; border-radius: 8px; margin: 0 0 18px; }
 .peace-nums { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 .peace-n { width: 40px; height: 40px; border-radius: 4px; border: 1px solid var(--line); background: white; cursor: pointer; font-weight: 600; }
 .peace-n.on { background: var(--orange); color: white; border-color: var(--orange); }
@@ -140,7 +140,7 @@ textarea { min-height: 96px; resize: vertical; }
   }
 
   function grove() {
-    return '<svg class="grove" viewBox="0 0 128 180" aria-hidden="true"><path fill="#2f6b45" d="M78 168c-18-6-28-28-22-52 8-30 34-48 36-78 14 18 28 48 24 78-4 28-20 48-38 52z"/><path fill="#3e8a58" d="M46 164c-16-10-18-36-6-58 12-22 36-30 40-62 16 22 22 48 12 72-8 22-28 42-46 48z"/><circle cx="86" cy="78" r="7" fill="#f07828"/><circle cx="64" cy="96" r="5" fill="#f07828"/><circle cx="98" cy="108" r="4" fill="#e8a15a"/><path d="M70 168v8" stroke="#6b4a32" stroke-width="3"/></svg>';
+    return '<img class="grove" src="https://orangery.pro/greenhouse/grove.jpg" alt="">';
   }
 
   function chrome(inner) {
