@@ -22,7 +22,9 @@ say_step "Installing the deploy tool"
 npm install --no-audit --no-fund --loglevel=error || finish "Install failed. Send Claude a screenshot of this window." 1
 
 say_step "Checking your Cloudflare sign-in"
-npx wrangler whoami 2>/dev/null | grep -q "associated with the email" || npx wrangler login || finish "Cloudflare sign-in didn't complete. Run this again." 1
+if ! npx wrangler whoami; then
+  npx wrangler login || finish "Cloudflare sign-in didn't complete. Run this again." 1
+fi
 
 say_step "Updating the database"
 npx wrangler d1 migrations apply orangery-letters --remote || finish "Database update failed. Send Claude a screenshot of this window." 1

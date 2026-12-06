@@ -5,17 +5,10 @@ const FACILITATOR = {
   id: "luke",
   email: "luke@orangery.pro",
   name: "Luke Haythorpe",
-  role: "facilitator",
-  password: "greenhouse-luke"
+  role: "facilitator"
 };
 
-const MEMBER = {
-  id: "alex",
-  email: "alex@orangery.pro",
-  name: "Alex Chen",
-  role: "member",
-  password: "greenhouse-alex"
-};
+const PASSWORD_ITERS = 100000;
 
 const DEFAULT_WORKSHOP = {
   title: "Where are you now?",
@@ -70,6 +63,7 @@ export async function handleGreenhouse(path, method, request, env) {
   if (path === "/greenhouse/checkin" && method === "POST") return checkIn(env, user);
   if (path === "/greenhouse/roster" && method === "GET") return roster(env, user);
   if (path === "/greenhouse/members" && method === "POST") return addMember(request, env, user);
+  if (path === "/greenhouse/members/remove" && method === "POST") return removeMember(request, env, user);
   if (path === "/greenhouse/password" && method === "POST") return changePassword(request, env, user);
   if (path === "/greenhouse/midpoint" && method === "POST") return midpoint(request, env, user);
   if (path === "/greenhouse/cal" && method === "GET") return calStatus(env, user);
@@ -103,18 +97,77 @@ async function ensureGreenhouse(env) {
     "CREATE TABLE IF NOT EXISTS gh_coaching (user_id TEXT PRIMARY KEY, plan TEXT NOT NULL DEFAULT 'monthly', starts_on TEXT NOT NULL, sessions_included INTEGER NOT NULL DEFAULT 4, cancelled_on TEXT, updated_at TEXT NOT NULL)"
   ).run();
 
-  const existing = await env.DB.prepare("SELECT id FROM gh_users WHERE id = ?").bind(FACILITATOR.id).first();
-  if (!existing) {
-    const now = new Date().toISOString();
-    for (const person of [FACILITATOR, MEMBER]) {
+  const facilitator = await env.DB.prepare("SELECT id FROM gh_users WHERE role = 'facilitator' LIMIT 1").first();
+  if (!facilitator) {
+    const password = String(env.GREENHOUSE_FACILITATOR_PASSWORD || "").trim();
+    if (password) {
+      const now = new Date().toISOString();
       await env.DB.prepare(
         "INSERT INTO gh_users (id, email, name, role, password, token, created_at) VALUES (?, ?, ?, ?, ?, NULL, ?)"
-      ).bind(person.id, person.email, person.name, person.role, person.password, now).run();
+      ).bind(FACILITATOR.id, FACILITATOR.email, FACILITATOR.name, FACILITATOR.role, await hashPassword(password), now).run();
     }
+  }
+  const workshop = await env.DB.prepare("SELECT id FROM gh_workshop WHERE id = 1").first();
+  if (!workshop) {
+    const now = new Date().toISOString();
     await env.DB.prepare(
       "INSERT INTO gh_workshop (id, data_json, updated_at) VALUES (1, ?, ?)"
     ).bind(JSON.stringify(DEFAULT_WORKSHOP), now).run();
   }
+}
+
+function bytesToB64(bytes) {
+  let text = "";
+  for (let i = 0; i < bytes.length; i++) text += String.fromCharCode(bytes[i]);
+  return btoa(text);
+}
+
+function b64ToBytes(text) {
+  const binary = atob(text);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+
+function sameBytes(left, right) {
+  if (left.length !== right.length) return false;
+  let diff = 0;
+  for (let i = 0; i < left.length; i++) diff |= left[i] ^ right[i];
+  return diff === 0;
+}
+
+function isHashedPassword(stored) {
+  return typeof stored === "string" && stored.startsWith("pbkdf2-sha256$");
+}
+
+async function pbkdf2Bits(password, salt, iterations) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt, iterations }, key, 256);
+  return new Uint8Array(bits);
+}
+
+async function hashPassword(password) {
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const hash = await pbkdf2Bits(password, salt, PASSWORD_ITERS);
+  return "pbkdf2-sha256$" + PASSWORD_ITERS + "$" + bytesToB64(salt) + "$" + bytesToB64(hash);
+}
+
+async function passwordMatches(stored, password) {
+  if (!isHashedPassword(stored)) return stored === password;
+  const parts = String(stored).split("$");
+  if (parts.length !== 4) return false;
+  const iterations = Number(parts[1]);
+  if (!Number.isInteger(iterations) || iterations < PASSWORD_ITERS) return false;
+  let salt;
+  let expected;
+  try {
+    salt = b64ToBytes(parts[2]);
+    expected = b64ToBytes(parts[3]);
+  } catch (error) {
+    return false;
+  }
+  const actual = await pbkdf2Bits(password, salt, iterations);
+  return sameBytes(actual, expected);
 }
 
 async function login(request, env) {
@@ -122,9 +175,13 @@ async function login(request, env) {
   const email = String(body.email || "").trim().toLowerCase();
   const password = String(body.password || "");
   const user = await env.DB.prepare("SELECT * FROM gh_users WHERE email = ?").bind(email).first();
-  if (!user || user.password !== password) return json({ error: "Those details don't match." }, 401);
+  if (!user || !(await passwordMatches(user.password, password))) return json({ error: "Those details don't match." }, 401);
   const token = crypto.randomUUID().replace(/-/g, "");
-  await env.DB.prepare("UPDATE gh_users SET token = ? WHERE id = ?").bind(token, user.id).run();
+  if (isHashedPassword(user.password)) {
+    await env.DB.prepare("UPDATE gh_users SET token = ? WHERE id = ?").bind(token, user.id).run();
+  } else {
+    await env.DB.prepare("UPDATE gh_users SET token = ?, password = ? WHERE id = ?").bind(token, await hashPassword(password), user.id).run();
+  }
   return json({
     ok: true,
     token,
@@ -373,7 +430,7 @@ async function addMember(request, env, user) {
   const now = new Date().toISOString();
   await env.DB.prepare(
     "INSERT INTO gh_users (id, email, name, role, password, token, created_at) VALUES (?, ?, ?, 'member', ?, NULL, ?)"
-  ).bind(id, email, name, password, now).run();
+  ).bind(id, email, name, await hashPassword(password), now).run();
   const sent = await emailSignIn(env, { name, email }, password);
   if (!sent.ok) {
     await env.DB.prepare("DELETE FROM gh_users WHERE id = ?").bind(id).run();
@@ -386,10 +443,27 @@ async function changePassword(request, env, user) {
   const body = await request.json().catch(() => ({}));
   const current = String(body.current || "");
   const next = String(body.next || "");
-  if (user.password !== current) return json({ error: "The current password doesn't match." }, 401);
+  if (!(await passwordMatches(user.password, current))) return json({ error: "The current password doesn't match." }, 401);
   if (next.length < 8) return json({ error: "Use at least 8 characters." }, 400);
   if (next === current) return json({ error: "Choose a different password." }, 400);
-  await env.DB.prepare("UPDATE gh_users SET password = ? WHERE id = ?").bind(next, user.id).run();
+  await env.DB.prepare("UPDATE gh_users SET password = ? WHERE id = ?").bind(await hashPassword(next), user.id).run();
+  return json({ ok: true });
+}
+
+async function removeMember(request, env, user) {
+  if (user.role !== "facilitator") return json({ error: "Only the facilitator can remove people." }, 403);
+  const body = await request.json().catch(() => ({}));
+  const id = String(body.id || "").trim();
+  if (!id) return json({ error: "Choose a person to remove." }, 400);
+  const member = await env.DB.prepare("SELECT id, role, name FROM gh_users WHERE id = ?").bind(id).first();
+  if (!member) return json({ error: "That person is not in the Greenhouse." }, 404);
+  if (member.id === user.id || member.role === "facilitator") return json({ error: "You can't remove yourself." }, 400);
+  await env.DB.batch([
+    env.DB.prepare("DELETE FROM gh_journal WHERE user_id = ?").bind(id),
+    env.DB.prepare("DELETE FROM gh_checkins WHERE user_id = ?").bind(id),
+    env.DB.prepare("DELETE FROM gh_coaching WHERE user_id = ?").bind(id),
+    env.DB.prepare("DELETE FROM gh_users WHERE id = ? AND role != 'facilitator'").bind(id)
+  ]);
   return json({ ok: true });
 }
 
@@ -410,20 +484,9 @@ async function roster(env, user) {
   });
 }
 
-async function midpoint(request, env, user) {
-  if (user.role !== "facilitator") return json({ error: "Only the facilitator can send the midpoint note." }, 403);
-  const workshop = await loadWorkshop(env);
-  if (!workshop.published) return json({ error: "Publish the workshop before the midpoint note." }, 400);
-  const member = await env.DB.prepare("SELECT * FROM gh_users WHERE role = 'member' ORDER BY name LIMIT 1").first();
-  if (!member) return json({ error: "No member in this cohort yet." }, 400);
-  const journal = await readJournal(env, member.id);
-  const commitment = String((journal.entries && journal.entries.commitment) || "").trim();
-  if (!commitment) return json({ error: "Alex hasn't saved a commitment yet." }, 400);
-
-  const origin = new URL(request.url).origin;
-  const checkinUrl = origin + "/greenhouse?checkin=1";
-  const text = [
-    "Hi " + member.name.split(" ")[0] + ",",
+function midpointText(workshop, member, commitment, checkinUrl) {
+  return [
+    "Hi " + String(member.name || "").split(" ")[0] + ",",
     "",
     workshop.emailIntro || "",
     "",
@@ -432,36 +495,77 @@ async function midpoint(request, env, user) {
     "Open your Greenhouse to check in:",
     checkinUrl
   ].join("\n");
+}
 
-  const body = await request.json().catch(() => ({}));
-  let delivered = "preview";
-  if (body.send && env.RESEND_API_KEY && member.email.indexOf("@orangery.pro") === -1) {
-    const from = env.FROM_EMAIL || "Luke at Orangery <letters@orangery.pro>";
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        Authorization: "Bearer " + env.RESEND_API_KEY,
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({
-        from,
-        to: [member.email],
-        reply_to: env.REPLY_TO || undefined,
-        subject: workshop.emailSubject || "Your commitment",
-        text
-      })
+async function midpoint(request, env, user) {
+  if (user.role !== "facilitator") return json({ error: "Only the facilitator can send the midpoint note." }, 403);
+  const workshop = await loadWorkshop(env);
+  if (!workshop.published) return json({ error: "Publish the workshop before the midpoint note." }, 400);
+  const members = await env.DB.prepare("SELECT * FROM gh_users WHERE role = 'member' ORDER BY name").all();
+  const list = members.results || [];
+  if (!list.length) return json({ error: "No members in this cohort yet." }, 400);
+
+  const origin = new URL(request.url).origin;
+  const checkinUrl = origin + "/greenhouse?checkin=1";
+  const ready = [];
+  let skipped = 0;
+  for (const member of list) {
+    const journal = await readJournal(env, member.id);
+    const commitment = String((journal.entries && journal.entries.commitment) || "").trim();
+    if (!commitment) {
+      skipped += 1;
+      continue;
+    }
+    ready.push({
+      member,
+      commitment,
+      text: midpointText(workshop, member, commitment, checkinUrl)
     });
-    delivered = res.ok ? "email" : "preview";
   }
 
+  const body = await request.json().catch(() => ({}));
+  const sending = !!body.send;
+  if (sending && ready.length && !env.RESEND_API_KEY) {
+    return json({ error: "Email is not set up on this worker yet." }, 503);
+  }
+
+  let sent = 0;
+  let failed = 0;
+  if (sending) {
+    const from = env.FROM_EMAIL || "Luke at Orangery <letters@orangery.pro>";
+    for (const item of ready) {
+      const res = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + env.RESEND_API_KEY,
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          from,
+          to: [item.member.email],
+          reply_to: env.REPLY_TO || undefined,
+          subject: workshop.emailSubject || "Your commitment",
+          text: item.text
+        })
+      });
+      if (res.ok) sent += 1;
+      else failed += 1;
+    }
+  }
+
+  const example = ready[0] || null;
   return json({
     ok: true,
-    delivered,
-    to: member.name,
+    delivered: !sending ? "preview" : (sent > 0 ? "email" : "failed"),
+    sent,
+    ready: ready.length,
+    skipped,
+    failed,
+    to: example ? example.member.name : "",
     subject: workshop.emailSubject,
-    text,
+    text: example ? example.text : "",
     checkinUrl,
-    commitment
+    commitment: example ? example.commitment : ""
   });
 }
 

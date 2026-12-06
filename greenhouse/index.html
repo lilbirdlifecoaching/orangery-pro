@@ -91,7 +91,9 @@ select { width: 100%; border: 1px solid var(--line); border-radius: 4px; padding
 .mail { background: var(--panel); border-radius: 8px; padding: 16px; white-space: pre-wrap; font-size: 15px; }
 .room-slot { display: none; margin-top: 14px; height: min(70vh, 640px); min-height: 420px; background: var(--char); border-radius: 8px; overflow: hidden; }
 .room-slot.on { display: block; }
-.roster { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.roster { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.roster-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.roster-actions .btn { padding: 6px 10px; font-size: 13px; }
 .ok { color: var(--green); font-weight: 600; }
 #print-sheet { display: none; }
 @media print {
@@ -268,11 +270,28 @@ select { width: 100%; border: 1px solid var(--line); border-radius: 4px; padding
       (checkedInAt ? "Checked in" : "I've come back to this") + '</button></div><div class="status" id="check-status"></div>');
   }
 
+  function rosterPersonHtml(person) {
+    return '<div class="roster"><div><strong>' + esc(person.name) + '</strong><div style="color:var(--muted);font-size:13px;">' + esc(person.email) + '</div></div><div class="roster-actions"><span class="' + (person.checkedInAt ? "ok" : "") + '">' + (person.checkedInAt ? "Checked in" : "Not yet") + '</span><button class="btn btn-secondary" type="button" data-remove-member="' + esc(person.id) + '" data-remove-name="' + esc(person.name) + '">Remove</button></div></div>';
+  }
+
+  function midpointHtml(note) {
+    if (!note) return "";
+    var summary = note.delivered === "email"
+      ? note.sent + " sent, " + note.skipped + " skipped"
+      : note.ready + " ready to send, " + note.skipped + " skipped";
+    if (note.failed) summary += ". " + note.failed + " could not be sent";
+    var example = note.text
+      ? '<h2>' + esc(note.subject) + '</h2><p>Example for ' + esc(note.to) + '.</p><div class="mail">' + esc(note.text) + '</div>'
+      : '<p>No one has saved a commitment yet.</p>';
+    var send = note.ready && note.delivered !== "email"
+      ? '<div class="row"><button class="btn btn-primary" id="send-midpoint" type="button">Send to everyone with a commitment</button></div>'
+      : "";
+    return '<div class="card"><div class="kicker">Midpoint</div><p>' + esc(summary) + '.</p>' + example + send + '</div>';
+  }
+
   function facilitatorHtml() {
     var w = workshop || {};
-    var people = roster.map(function (person) {
-      return '<div class="roster"><div><strong>' + esc(person.name) + '</strong><div style="color:var(--muted);font-size:13px;">' + esc(person.email) + '</div></div><div class="' + (person.checkedInAt ? "ok" : "") + '">' + (person.checkedInAt ? "Checked in" : "Not yet") + '</div></div>';
-    }).join("") || '<p>No members yet.</p>';
+    var people = roster.map(rosterPersonHtml).join("") || '<p>No members yet.</p>';
     return chrome('<h1>Leader Greenhouse</h1><p class="lede">Set the next call, add the people who should be there, and see who checked in. You cannot read what they write.</p>' +
       '<div class="card"><div class="kicker">Next call</div><h2>' + esc(whenLabel(w.startsAt)) + '</h2><p>Members see this date as the next call.</p></div>' +
       '<div class="card"><div class="kicker">Tools</div><p>The practice pages for the cohort. This opens the book from the signed-in library.</p>' +
@@ -293,7 +312,7 @@ select { width: 100%; border: 1px solid var(--line); border-radius: 4px; padding
       (w.published ? '<button class="btn btn-secondary" id="unpublish" type="button">Unpublish</button>' : "") +
       '<button class="btn btn-secondary" id="midpoint" type="button">Advance to midpoint email</button></div>' +
       '<div class="status" id="fac-status"></div></form>' +
-      (mail ? '<div class="card"><div class="kicker">Email to ' + esc(mail.to) + '</div><h2>' + esc(mail.subject) + '</h2><div class="mail">' + esc(mail.text) + '</div><div class="row"><a class="btn btn-primary" href="' + esc(mail.checkinUrl) + '">Open the check-in link</a></div></div>' : "") +
+      midpointHtml(mail) +
       coachingAdminHtml() +
       '<form id="add-member" class="card"><div class="kicker">People</div><p>Add their name and email. They get a sign-in password by email and can change it after they sign in.</p>' +
       '<label for="member-name">Name</label><input id="member-name" autocomplete="off">' +
@@ -371,7 +390,7 @@ select { width: 100%; border: 1px solid var(--line); border-radius: 4px; padding
         '<div><label>Sessions</label><input type="number" min="0" max="24" data-field="sessionsIncluded" value="' + esc(m.sessionsIncluded) + '"></div>' +
         '</div>' +
         '<label class="check"><input type="checkbox" data-field="cancelled"' + (m.cancelledOn ? " checked" : "") + '> Stopped paying / cancelled</label>' +
-        '<div class="row"><button class="btn btn-secondary" data-coach-save type="button">Save</button></div></div>';
+        '<div class="row"><button class="btn btn-secondary" data-coach-save type="button">Save</button><button class="btn btn-secondary" type="button" data-remove-member="' + esc(m.id) + '" data-remove-name="' + esc(m.name) + '">Remove</button></div></div>';
     }).join("") || '<p>No members yet.</p>';
     return '<div class="card" id="coach-card"><div class="kicker">1-1 coaching</div>' +
       '<p>Each member\'s package includes 1-1 sessions, booked on the Cal.com event below. Monthly members get one more every 3 months; paid in full opens all of them. Tick cancelled if someone stops paying and they can\'t book more.</p>' +
@@ -759,8 +778,28 @@ select { width: 100%; border: 1px solid var(--line); border-radius: 4px; padding
     });
   }
 
+  function bindRemoveMembers(root) {
+    (root || document).querySelectorAll("[data-remove-member]").forEach(function (button) {
+      if (button.dataset.bound) return;
+      button.dataset.bound = "1";
+      button.addEventListener("click", function () {
+        var name = button.getAttribute("data-remove-name") || "this person";
+        if (!window.confirm("Remove " + name + " from the Greenhouse? Their notes, check-in and coaching record will be deleted.")) return;
+        api("/greenhouse/members/remove", { method: "POST", body: { id: button.getAttribute("data-remove-member") } })
+          .then(function () { return refresh(); })
+          .catch(function (error) {
+            var status = document.getElementById("add-status") || document.getElementById("coach-status");
+            if (!status) return;
+            status.className = "status show bad";
+            status.textContent = error.message;
+          });
+      });
+    });
+  }
+
   function bindFacilitator() {
     bindCoachingAdmin();
+    bindRemoveMembers();
     signOut();
     bindRoom();
     bindDownload();
@@ -787,10 +826,8 @@ select { width: 100%; border: 1px solid var(--line); border-radius: 4px; padding
         roster = data.members || [];
         var list = document.getElementById("roster-card");
         if (list) {
-          var people = roster.map(function (person) {
-            return '<div class="roster"><div><strong>' + esc(person.name) + '</strong><div style="color:var(--muted);font-size:13px;">' + esc(person.email) + '</div></div><div class="' + (person.checkedInAt ? "ok" : "") + '">' + (person.checkedInAt ? "Checked in" : "Not yet") + '</div></div>';
-          }).join("") || "<p>No members yet.</p>";
-          list.innerHTML = '<div class="kicker">Who checked in</div>' + people;
+          list.innerHTML = '<div class="kicker">Who checked in</div>' + (roster.map(rosterPersonHtml).join("") || "<p>No members yet.</p>");
+          bindRemoveMembers(list);
         }
       }).catch(function (error) {
         status.className = "status show bad";
@@ -799,6 +836,19 @@ select { width: 100%; border: 1px solid var(--line); border-radius: 4px; padding
     });
     document.getElementById("midpoint").addEventListener("click", function () {
       api("/greenhouse/midpoint", { method: "POST", body: {} }).then(function (data) {
+        mail = data;
+        render();
+      }).catch(function (error) {
+        var status = document.getElementById("fac-status");
+        status.className = "status show bad";
+        status.textContent = error.message;
+      });
+    });
+    var sendMidpoint = document.getElementById("send-midpoint");
+    if (sendMidpoint) sendMidpoint.addEventListener("click", function () {
+      var count = mail && mail.ready ? mail.ready : 0;
+      if (!window.confirm("Send the midpoint email to " + count + (count === 1 ? " person" : " people") + " who saved a commitment?")) return;
+      api("/greenhouse/midpoint", { method: "POST", body: { send: true } }).then(function (data) {
         mail = data;
         render();
       }).catch(function (error) {

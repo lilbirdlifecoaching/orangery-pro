@@ -15,3 +15,6 @@ ADMIN_TOKEN=choose-a-long-random-password
 
 # Lets the 5 Voices pipeline (Google Apps Script) add subscribers via POST /ingest.
 # INGEST_TOKEN=another-long-random-string
+
+# Creates the Greenhouse facilitator only when none exists. Does not replace an existing sign-in.
+# GREENHOUSE_FACILITATOR_PASSWORD=choose-a-long-password
