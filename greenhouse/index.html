@@ -24,6 +24,7 @@
 body { margin: 0; font-family: var(--font); color: var(--char); background: #f4f1ea; line-height: 1.5; }
 .app { position: relative; }
 .grove { display: block; width: 100%; height: 168px; object-fit: cover; object-position: center 42%; border-radius: 8px; margin: 0 0 18px; }
+#tool-page { width: 100%; height: auto; display: block; background: #fff; }
 .peace-nums { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
 .peace-n { width: 40px; height: 40px; border-radius: 4px; border: 1px solid var(--line); background: white; cursor: pointer; font-weight: 600; }
 .peace-n.on { background: var(--orange); color: white; border-color: var(--orange); }
@@ -92,6 +93,11 @@ textarea { min-height: 96px; resize: vertical; }
   var checkedInAt = null;
   var roster = [];
   var view = "home";
+  var bookIndex = 0;
+  var bookNames = [];
+  var toolNotes = {};
+  var bookPdf = null;
+  var bookTask = null;
   var mail = null;
   var wantCheckin = /(?:\?|&)checkin=1/.test(location.search);
 
@@ -134,6 +140,7 @@ textarea { min-height: 96px; resize: vertical; }
     var root = document.getElementById("app");
     if (!user) { root.innerHTML = loginHtml(); bindLogin(); return; }
     if (user.role === "facilitator") { root.innerHTML = facilitatorHtml(); bindFacilitator(); bindPassword(); return; }
+    if (view === "book") { root.innerHTML = bookHtml(); bindMember(); bindBook(); bindPassword(); return; }
     if (wantCheckin || view === "checkin") { root.innerHTML = checkinHtml(); bindMember(); bindPassword(); return; }
     root.innerHTML = homeHtml();
     bindMember();
@@ -187,16 +194,17 @@ textarea { min-height: 96px; resize: vertical; }
     return chrome(
       '<p class="kicker" style="color:var(--orange);font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;">' + esc(workshop.monthLabel || "") + '</p>' +
       '<div class="card"><div class="kicker">Next call</div><h2>' + esc(whenLabel(workshop.startsAt)) + '</h2>' +
-      '<p>This is the next Leader Greenhouse session. The room opens on this page.</p>' +
+      '<p>This is the next Leader Greenhouse session.</p>' +
       '<div class="row"><button class="btn btn-primary" id="join-room" type="button">Join the room</button></div>' +
       '<div id="room-slot" class="room-slot"></div></div>' +
-      '<form id="journal-form" class="card"><div class="kicker">Action point</div><p style="margin-bottom:8px;">The one thing you are going to try. Only you can read it.</p>' +
+      '<form id="journal-form" class="card"><div class="kicker">Action point</div><p style="margin-bottom:8px;">The one thing you are going to try.</p>' +
       '<textarea id="s-commitment" data-section="commitment">' + esc(line) + '</textarea>' +
       '<div class="row"><button class="btn btn-primary" type="submit">Save</button>' +
       '<button class="btn btn-secondary" id="open-checkin" type="button">' + (checkedInAt ? "Checked in" : "Check in") + '</button></div>' +
       '<div class="status" id="save-status"></div></form>' +
-      '<div class="card"><div class="kicker">Tools</div><p>The practice pages, set in Orangery type. Download them and write on paper.</p>' +
-      '<div class="row"><button class="btn btn-secondary" id="download-tools" type="button">Download the tool book</button></div>' +
+      '<div class="card"><div class="kicker">Tools</div><p>Will be referenced through the sessions.</p>' +
+      '<div class="row"><button class="btn btn-secondary" id="download-tools" type="button">Download the tool book</button>' +
+      '<button class="btn btn-secondary" id="open-book" type="button">Use the digital version</button></div>' +
       '<div class="status" id="tools-status"></div></div>'
     );
   }
@@ -357,6 +365,134 @@ textarea { min-height: 96px; resize: vertical; }
     status.textContent = message;
   }
 
+  function bookHtml() {
+    if (!bookNames.length) {
+      return chrome('<button class="ghost" id="back-home" type="button">← Home</button><h1>Tools</h1><p class="lede">Opening the digital tool book.</p><div class="status show" id="note-status"></div>');
+    }
+    var name = bookNames[bookIndex] || "";
+    var note = toolNotes[name] || "";
+    var options = bookNames.map(function (tool, index) {
+      return '<option value="' + index + '"' + (index === bookIndex ? " selected" : "") + '>' + esc(tool) + '</option>';
+    }).join("");
+    return chrome('<button class="ghost" id="back-home" type="button">← Home</button>' +
+      '<p class="kicker" style="color:var(--orange);font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;">Digital tool book</p>' +
+      '<h1>' + esc(name) + '</h1>' +
+      '<p class="lede">' + (bookIndex + 1) + ' of ' + bookNames.length + '</p>' +
+      '<div class="card"><canvas id="tool-page"></canvas></div>' +
+      '<form id="note-form" class="card"><label for="tool-pick">Tool</label><select id="tool-pick">' + options + '</select>' +
+      '<label for="tool-note">Your notes</label><textarea id="tool-note">' + esc(note) + '</textarea>' +
+      '<div class="row"><button class="btn btn-secondary" id="book-prev" type="button"' + (bookIndex ? "" : " disabled") + '>Previous</button>' +
+      '<button class="btn btn-primary" type="submit">Save</button>' +
+      '<button class="btn btn-secondary" id="book-next" type="button"' + (bookIndex < bookNames.length - 1 ? "" : " disabled") + '>Next</button></div>' +
+      '<div class="status" id="note-status"></div></form>');
+  }
+
+  function loadPdfJs() {
+    if (window.pdfjsLib) return Promise.resolve(window.pdfjsLib);
+    return new Promise(function (resolve, reject) {
+      var script = document.createElement("script");
+      script.src = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
+      script.onload = function () {
+        window.pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+        resolve(window.pdfjsLib);
+      };
+      script.onerror = function () { reject(new Error("The digital tool book could not be opened.")); };
+      document.head.appendChild(script);
+    });
+  }
+
+  function ensureBook() {
+    if (bookNames.length && bookPdf) return Promise.resolve();
+    if (bookTask) return bookTask;
+    bookTask = fetch(API + "/greenhouse/tools.pdf", { headers: { Authorization: "Bearer " + token } }).then(function (res) {
+      if (!res.ok) throw new Error("The tool book could not be opened.");
+      return res.arrayBuffer();
+    }).then(function (buffer) {
+      return loadPdfJs().then(function (lib) { return lib.getDocument({ data: buffer }).promise; });
+    }).then(function (pdf) {
+      bookPdf = pdf;
+      return api("/greenhouse/tool-notes");
+    }).then(function (data) {
+      bookNames = data.tools || [];
+      toolNotes = data.notes || {};
+    }).catch(function (error) {
+      bookTask = null;
+      throw error;
+    });
+    return bookTask;
+  }
+
+  function drawToolPage() {
+    var canvas = document.getElementById("tool-page");
+    if (!canvas || !bookPdf) return;
+    bookPdf.getPage(bookIndex + 3).then(function (page) {
+      var width = canvas.parentElement.clientWidth || 640;
+      var base = page.getViewport({ scale: 1 });
+      var viewport = page.getViewport({ scale: width / base.width });
+      canvas.width = viewport.width;
+      canvas.height = viewport.height;
+      return page.render({ canvasContext: canvas.getContext("2d"), viewport: viewport }).promise;
+    }).catch(function () {
+      var status = document.getElementById("note-status");
+      if (!status) return;
+      status.className = "status show bad";
+      status.textContent = "This page of the tool book could not be shown.";
+    });
+  }
+
+  function saveToolNote() {
+    var name = bookNames[bookIndex];
+    var field = document.getElementById("tool-note");
+    if (!name || !field) return Promise.resolve();
+    var note = field.value;
+    toolNotes[name] = note;
+    return api("/greenhouse/tool-notes", { method: "PUT", body: { name: name, note: note } });
+  }
+
+  function bindBook() {
+    if (!bookNames.length) {
+      ensureBook().then(function () {
+        if (view === "book") render();
+      }).catch(function (error) {
+        var status = document.getElementById("note-status");
+        if (!status) return;
+        status.className = "status show bad";
+        status.textContent = error.message;
+      });
+      return;
+    }
+    drawToolPage();
+    var form = document.getElementById("note-form");
+    function go(index) {
+      saveToolNote().then(function () {
+        bookIndex = index;
+        render();
+      }).catch(function (error) {
+        var status = document.getElementById("note-status");
+        status.className = "status show bad";
+        status.textContent = error.message;
+      });
+    }
+    if (form) form.addEventListener("submit", function (event) {
+      event.preventDefault();
+      saveToolNote().then(function () {
+        var status = document.getElementById("note-status");
+        status.className = "status show good";
+        status.textContent = "Saved.";
+      }).catch(function (error) {
+        var status = document.getElementById("note-status");
+        status.className = "status show bad";
+        status.textContent = error.message;
+      });
+    });
+    var prev = document.getElementById("book-prev");
+    var next = document.getElementById("book-next");
+    var pick = document.getElementById("tool-pick");
+    if (prev) prev.addEventListener("click", function () { if (bookIndex > 0) go(bookIndex - 1); });
+    if (next) next.addEventListener("click", function () { if (bookIndex < bookNames.length - 1) go(bookIndex + 1); });
+    if (pick) pick.addEventListener("change", function () { go(Number(pick.value) || 0); });
+  }
+
   function bindMember() {
     signOut();
     bindRoom();
@@ -368,6 +504,8 @@ textarea { min-height: 96px; resize: vertical; }
     if (openJournal) openJournal.addEventListener("click", function () { view = "journal"; render(); });
     var openCheckin = document.getElementById("open-checkin");
     if (openCheckin) openCheckin.addEventListener("click", function () { view = "checkin"; render(); });
+    var openBook = document.getElementById("open-book");
+    if (openBook) openBook.addEventListener("click", function () { view = "book"; render(); });
     var form = document.getElementById("journal-form");
     if (form) form.addEventListener("submit", function (event) {
       event.preventDefault();
