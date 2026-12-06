@@ -79,6 +79,9 @@ export async function handleGreenhouse(path, method, request, env) {
   if (path === "/greenhouse/tools.pdf" && method === "GET") return toolsPdf(env, user);
   if (path === "/greenhouse/tool-notes" && method === "GET") return getToolNotes(env, user);
   if (path === "/greenhouse/tool-notes" && method === "PUT") return saveToolNote(request, env, user);
+  if (path === "/greenhouse/coaching" && method === "GET") return coachingStatus(env, user);
+  if (path === "/greenhouse/coaching/event" && method === "POST") return chooseCoachingEvent(request, env, user);
+  if (path === "/greenhouse/coaching/member" && method === "PUT") return saveCoachingPlan(request, env, user);
 
   return json({ error: "Not found" }, 404);
 }
@@ -95,6 +98,9 @@ async function ensureGreenhouse(env) {
   ).run();
   await env.DB.prepare(
     "CREATE TABLE IF NOT EXISTS gh_checkins (user_id TEXT PRIMARY KEY, checked_in_at TEXT NOT NULL)"
+  ).run();
+  await env.DB.prepare(
+    "CREATE TABLE IF NOT EXISTS gh_coaching (user_id TEXT PRIMARY KEY, plan TEXT NOT NULL DEFAULT 'monthly', starts_on TEXT NOT NULL, sessions_included INTEGER NOT NULL DEFAULT 4, cancelled_on TEXT, updated_at TEXT NOT NULL)"
   ).run();
 
   const existing = await env.DB.prepare("SELECT id FROM gh_users WHERE id = ?").bind(FACILITATOR.id).first();
@@ -640,4 +646,218 @@ function json(body, status) {
     status: status || 200,
     headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }
   });
+}
+
+// ---------------------------------------------------------------------------
+// 1-1 coaching sessions
+//
+// Each member's package includes a number of 1-1 sessions (4 by default),
+// booked on one Cal.com event type that the facilitator chooses. The count of
+// sessions used comes straight from Cal.com, matched on the member's email, so
+// cancellations and reschedules are reflected automatically.
+//
+// Protection for the monthly plan: sessions unlock over the year (with 4,
+// one every 3 months: at the start, month 3, month 6 and month 9). Paid in
+// full unlocks them all at once. Once a member is marked as cancelled,
+// nothing new unlocks and they can't book more.
+// ---------------------------------------------------------------------------
+
+var CAL_USERNAME = "lukehaythorpe";
+var COACHING_PLANS = ["monthly", "paid_in_full"];
+
+function isoDay(value) {
+  const day = String(value || "").slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(day) ? day : "";
+}
+
+function addMonths(day, months) {
+  const [y, m, d] = day.split("-").map(Number);
+  const date = new Date(Date.UTC(y, m - 1 + months, 1));
+  const last = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0)).getUTCDate();
+  date.setUTCDate(Math.min(d, last));
+  return date.toISOString().slice(0, 10);
+}
+
+function monthsBetween(fromDay, toDay) {
+  const [fy, fm, fd] = fromDay.split("-").map(Number);
+  const [ty, tm, td] = toDay.split("-").map(Number);
+  let months = (ty - fy) * 12 + (tm - fm);
+  if (td < fd) months -= 1;
+  return Math.max(0, months);
+}
+
+async function coachingRow(env, member) {
+  const row = await env.DB.prepare("SELECT * FROM gh_coaching WHERE user_id = ?").bind(member.id).first();
+  return {
+    plan: row && COACHING_PLANS.includes(row.plan) ? row.plan : "monthly",
+    startsOn: (row && isoDay(row.starts_on)) || isoDay(member.created_at) || new Date().toISOString().slice(0, 10),
+    sessionsIncluded: row ? Number(row.sessions_included) : 4,
+    cancelledOn: row ? isoDay(row.cancelled_on) || null : null,
+    saved: !!row
+  };
+}
+
+function unlockState(plan, today) {
+  const included = Math.max(0, plan.sessionsIncluded);
+  if (!included) return { unlocked: 0, nextUnlockOn: null };
+  if (plan.plan === "paid_in_full") return { unlocked: included, nextUnlockOn: null };
+  if (plan.startsOn > today) return { unlocked: 0, nextUnlockOn: plan.startsOn };
+  const every = Math.max(1, Math.floor(12 / included));
+  const asOf = plan.cancelledOn && plan.cancelledOn < today ? plan.cancelledOn : today;
+  const unlocked = Math.min(included, 1 + Math.floor(monthsBetween(plan.startsOn, asOf) / every));
+  const nextUnlockOn = !plan.cancelledOn && unlocked < included ? addMonths(plan.startsOn, unlocked * every) : null;
+  return { unlocked, nextUnlockOn };
+}
+
+async function coachingEvent(env) {
+  const workshop = await loadWorkshop(env);
+  if (!workshop.coachingEventTypeId) return null;
+  return {
+    id: workshop.coachingEventTypeId,
+    title: workshop.coachingEventTitle || "1-1 coaching",
+    bookingUrl: workshop.coachingBookingUrl || ""
+  };
+}
+
+// Every booking on the coaching event, keyed by lower-case attendee email.
+async function coachingBookings(env, eventTypeId) {
+  const byEmail = {};
+  if (!env.CAL_API_KEY || !eventTypeId) return { ok: false, byEmail };
+  let ok = true;
+  for (const status of ["upcoming", "unconfirmed", "past"]) {
+    const res = await calFetch(env, "/v2/bookings?status=" + status + "&take=250&eventTypeId=" + encodeURIComponent(eventTypeId), "2026-05-01");
+    if (!res.ok) { ok = false; continue; }
+    for (const booking of res.data) {
+      const state = String(booking.status || "").toLowerCase();
+      if (state === "cancelled" || state === "rejected") continue;
+      const eventId = (booking.eventType && booking.eventType.id) || booking.eventTypeId;
+      if (eventId && Number(eventId) !== Number(eventTypeId)) continue;
+      const start = booking.start || booking.startTime || "";
+      const attendees = Array.isArray(booking.attendees) ? booking.attendees : [];
+      const seen = {};
+      for (const person of attendees) {
+        const email = String(person.email || "").trim().toLowerCase();
+        if (!email || seen[email]) continue;
+        seen[email] = true;
+        (byEmail[email] = byEmail[email] || []).push({ uid: booking.uid || "", start, upcoming: status !== "past" });
+      }
+    }
+  }
+  for (const email of Object.keys(byEmail)) {
+    const unique = {};
+    byEmail[email] = byEmail[email]
+      .filter((row) => (unique[row.uid || row.start] ? false : (unique[row.uid || row.start] = true)))
+      .sort((a, b) => String(a.start).localeCompare(String(b.start)));
+  }
+  return { ok, byEmail };
+}
+
+function coachingSummary(member, plan, bookings, today) {
+  const { unlocked, nextUnlockOn } = unlockState(plan, today);
+  const used = bookings.length;
+  const available = plan.cancelledOn ? 0 : Math.max(0, unlocked - used);
+  return {
+    plan: plan.plan,
+    startsOn: plan.startsOn,
+    sessionsIncluded: plan.sessionsIncluded,
+    cancelledOn: plan.cancelledOn,
+    unlocked,
+    used,
+    available,
+    remaining: Math.max(0, plan.sessionsIncluded - used),
+    nextUnlockOn,
+    overBooked: used > unlocked,
+    sessions: bookings.map((row) => ({ start: row.start, upcoming: row.upcoming }))
+  };
+}
+
+function bookingLink(event, member) {
+  if (!event || !event.bookingUrl) return "";
+  const join = event.bookingUrl.indexOf("?") === -1 ? "?" : "&";
+  return event.bookingUrl + join + "name=" + encodeURIComponent(member.name) + "&email=" + encodeURIComponent(member.email);
+}
+
+async function coachingStatus(env, user) {
+  const today = new Date().toISOString().slice(0, 10);
+  const event = await coachingEvent(env);
+  const calConnected = !!env.CAL_API_KEY;
+  const { ok, byEmail } = event ? await coachingBookings(env, event.id) : { ok: true, byEmail: {} };
+
+  if (user.role === "member") {
+    const plan = await coachingRow(env, user);
+    const summary = coachingSummary(user, plan, byEmail[user.email.toLowerCase()] || [], today);
+    return json({
+      ok: true,
+      ready: !!event && calConnected,
+      countsUpToDate: ok,
+      eventTitle: event ? event.title : "",
+      bookUrl: summary.available > 0 ? bookingLink(event, user) : "",
+      coaching: summary
+    });
+  }
+
+  if (user.role !== "facilitator") return json({ error: "Not allowed." }, 403);
+  let events = [];
+  if (calConnected) {
+    const listed = await calFetch(env, "/v2/event-types?username=" + CAL_USERNAME, "2026-06-12");
+    if (listed.ok) events = (listed.data || []).map((item) => ({ id: item.id, title: item.title || item.slug || "Event", minutes: item.lengthInMinutes || item.length || null }));
+  }
+  const members = await env.DB.prepare("SELECT id, name, email, created_at FROM gh_users WHERE role = 'member' ORDER BY name").all();
+  const rows = [];
+  for (const member of members.results || []) {
+    const plan = await coachingRow(env, member);
+    rows.push({ id: member.id, name: member.name, email: member.email, ...coachingSummary(member, plan, byEmail[member.email.toLowerCase()] || [], today) });
+  }
+  return json({
+    ok: true,
+    calConnected,
+    countsUpToDate: ok,
+    event: event ? { id: event.id, title: event.title, bookingUrl: event.bookingUrl } : null,
+    events,
+    members: rows
+  });
+}
+
+async function chooseCoachingEvent(request, env, user) {
+  if (user.role !== "facilitator") return json({ error: "Only the facilitator can choose the coaching event." }, 403);
+  if (!env.CAL_API_KEY) return json({ error: "Cal.com isn't connected to this worker." }, 400);
+  const body = await request.json().catch(() => ({}));
+  const eventTypeId = Number(body.eventTypeId);
+  if (!eventTypeId) return json({ error: "Choose an event." }, 400);
+  const listed = await calFetch(env, "/v2/event-types?username=" + CAL_USERNAME, "2026-06-12");
+  const event = (listed.data || []).find((item) => Number(item.id) === eventTypeId);
+  if (!event) return json({ error: "That event isn't on your Cal.com account." }, 400);
+  const bookingUrl = String(event.bookingUrl || "").indexOf("https://") === 0
+    ? event.bookingUrl
+    : "https://cal.com/" + CAL_USERNAME + "/" + encodeURIComponent(event.slug || "");
+  const current = await loadWorkshop(env);
+  const next = {
+    ...current,
+    coachingEventTypeId: eventTypeId,
+    coachingEventTitle: event.title || event.slug || "1-1 coaching",
+    coachingBookingUrl: bookingUrl
+  };
+  await env.DB.prepare(
+    "INSERT INTO gh_workshop (id, data_json, updated_at) VALUES (1, ?, ?) ON CONFLICT(id) DO UPDATE SET data_json = excluded.data_json, updated_at = excluded.updated_at"
+  ).bind(JSON.stringify(next), new Date().toISOString()).run();
+  return json({ ok: true, event: { id: eventTypeId, title: next.coachingEventTitle, bookingUrl } });
+}
+
+async function saveCoachingPlan(request, env, user) {
+  if (user.role !== "facilitator") return json({ error: "Only the facilitator can change a coaching plan." }, 403);
+  const body = await request.json().catch(() => ({}));
+  const member = await env.DB.prepare("SELECT id, name, email, created_at FROM gh_users WHERE id = ? AND role = 'member'").bind(String(body.userId || "")).first();
+  if (!member) return json({ error: "That member isn't in the Greenhouse." }, 404);
+  const current = await coachingRow(env, member);
+  const plan = COACHING_PLANS.includes(body.plan) ? body.plan : current.plan;
+  const startsOn = isoDay(body.startsOn) || current.startsOn;
+  const included = Number.isFinite(Number(body.sessionsIncluded)) ? Math.max(0, Math.min(24, Math.round(Number(body.sessionsIncluded)))) : current.sessionsIncluded;
+  let cancelledOn = current.cancelledOn;
+  if (body.cancelled === true && !cancelledOn) cancelledOn = new Date().toISOString().slice(0, 10);
+  if (body.cancelled === false) cancelledOn = null;
+  await env.DB.prepare(
+    "INSERT INTO gh_coaching (user_id, plan, starts_on, sessions_included, cancelled_on, updated_at) VALUES (?, ?, ?, ?, ?, ?) " +
+    "ON CONFLICT(user_id) DO UPDATE SET plan = excluded.plan, starts_on = excluded.starts_on, sessions_included = excluded.sessions_included, cancelled_on = excluded.cancelled_on, updated_at = excluded.updated_at"
+  ).bind(member.id, plan, startsOn, included, cancelledOn, new Date().toISOString()).run();
+  return json({ ok: true });
 }

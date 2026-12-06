@@ -63,6 +63,19 @@ textarea { min-height: 96px; resize: vertical; }
 .status.good { background: #eef8f0; color: #245c34; }
 .login-note { font-size: 13px; color: var(--muted); background: var(--panel); border-radius: 8px; padding: 12px; }
 .login-note code { font-size: 12px; }
+.sessions-meter { height: 8px; background: var(--panel); border-radius: 999px; overflow: hidden; margin: 10px 0 12px; }
+.sessions-meter span { display: block; height: 100%; background: var(--orange); }
+.session-list { list-style: none; padding: 0; margin: 0 0 4px; }
+.session-list li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; }
+.session-list em { font-style: normal; color: var(--muted); font-size: 13px; }
+.coach-row { border-top: 1px solid var(--line); padding: 12px 0; }
+.coach-row .coach-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.coach-row .flag { color: #8a3a2a; font-weight: 600; }
+.coach-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 0 10px; }
+.coach-fields label { margin-top: 10px; }
+select { width: 100%; border: 1px solid var(--line); border-radius: 4px; padding: 11px 12px; background: white; font: inherit; }
+.check { display: flex; align-items: center; gap: 8px; text-transform: none; letter-spacing: 0; font-size: 14px; color: var(--char); font-weight: 500; }
+.check input { width: auto; }
 .mail { background: var(--panel); border-radius: 8px; padding: 16px; white-space: pre-wrap; font-size: 15px; }
 .room-slot { display: none; margin-top: 14px; height: min(70vh, 640px); min-height: 420px; background: var(--char); border-radius: 8px; overflow: hidden; }
 .room-slot.on { display: block; }
@@ -99,6 +112,7 @@ textarea { min-height: 96px; resize: vertical; }
   var bookPdf = null;
   var bookTask = null;
   var mail = null;
+  var coaching = null;
   var wantCheckin = /(?:\?|&)checkin=1/.test(location.search);
 
   function esc(value) {
@@ -197,6 +211,7 @@ textarea { min-height: 96px; resize: vertical; }
       '<p>This is the next Leader Greenhouse session.</p>' +
       '<div class="row"><button class="btn btn-primary" id="join-room" type="button">Join the room</button></div>' +
       '<div id="room-slot" class="room-slot"></div></div>' +
+      coachingCardHtml() +
       '<form id="journal-form" class="card"><div class="kicker">Action point</div><p style="margin-bottom:8px;">The one thing you are going to try.</p>' +
       '<textarea id="s-commitment" data-section="commitment">' + esc(line) + '</textarea>' +
       '<div class="row"><button class="btn btn-primary" type="submit">Save</button>' +
@@ -266,12 +281,125 @@ textarea { min-height: 96px; resize: vertical; }
       '<button class="btn btn-secondary" id="midpoint" type="button">Advance to midpoint email</button></div>' +
       '<div class="status" id="fac-status"></div></form>' +
       (mail ? '<div class="card"><div class="kicker">Email to ' + esc(mail.to) + '</div><h2>' + esc(mail.subject) + '</h2><div class="mail">' + esc(mail.text) + '</div><div class="row"><a class="btn btn-primary" href="' + esc(mail.checkinUrl) + '">Open the check-in link</a></div></div>' : "") +
+      coachingAdminHtml() +
       '<form id="add-member" class="card"><div class="kicker">People</div><p>Add their name and email. They get a sign-in password by email and can change it after they sign in.</p>' +
       '<label for="member-name">Name</label><input id="member-name" autocomplete="off">' +
       '<label for="member-email">Email</label><input id="member-email" type="email" autocomplete="off">' +
       '<div class="row"><button class="btn btn-primary" type="submit">Email a sign-in</button></div>' +
       '<div class="status" id="add-status"></div></form>' +
       '<div class="card" id="roster-card"><div class="kicker">Who checked in</div>' + people + '</div>');
+  }
+
+  function dayLabel(day) {
+    if (!day) return "";
+    try {
+      return new Date(day + "T12:00:00Z").toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric", timeZone: "UTC" });
+    } catch (e) { return day; }
+  }
+
+  function sessionWhen(iso) {
+    try {
+      return new Date(iso).toLocaleString("en-US", {
+        weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/Los_Angeles"
+      }) + " PT";
+    } catch (e) { return iso || ""; }
+  }
+
+  function coachingCardHtml() {
+    if (!coaching || !coaching.coaching) return "";
+    var c = coaching.coaching;
+    if (!c.sessionsIncluded) return "";
+    var pct = Math.min(100, Math.round((c.used / c.sessionsIncluded) * 100));
+    var list = (c.sessions || []).map(function (s) {
+      return '<li><span>' + esc(sessionWhen(s.start)) + '</span><em>' + (s.upcoming ? "Booked" : "Done") + '</em></li>';
+    }).join("");
+    var action = "";
+    if (c.cancelledOn) {
+      action = '<p>Your coaching sessions have ended. Reply to any Greenhouse email if you would like to pick them up again.</p>';
+    } else if (!coaching.ready) {
+      action = '<p>Booking opens soon. Luke will let you know.</p>';
+    } else if (coaching.bookUrl) {
+      action = '<div class="row"><a class="btn btn-primary" href="' + esc(coaching.bookUrl) + '" target="_blank" rel="noopener">Book a 1-1</a></div>' +
+        '<p style="margin-top:10px;font-size:13px;">Just booked? Refresh this page in a minute and it will show here.</p>';
+    } else if (c.used >= c.sessionsIncluded) {
+      action = '<p>You have used all ' + esc(c.sessionsIncluded) + ' sessions. If you would like more, just ask.</p>';
+    } else if (c.nextUnlockOn) {
+      action = '<p>Your next session opens on ' + esc(dayLabel(c.nextUnlockOn)) + '.</p>';
+    }
+    return '<div class="card" id="coaching-card"><div class="kicker">1-1 coaching</div>' +
+      '<h2>' + esc(c.used) + ' of ' + esc(c.sessionsIncluded) + ' sessions used</h2>' +
+      '<div class="sessions-meter" aria-hidden="true"><span style="width:' + pct + '%"></span></div>' +
+      (list ? '<ul class="session-list">' + list + '</ul>' : '<p style="margin-bottom:10px;">No sessions booked yet.</p>') +
+      (c.plan === "monthly" && !c.cancelledOn && c.unlocked < c.sessionsIncluded
+        ? '<p style="margin:8px 0 10px;font-size:13px;">On the monthly plan your sessions open through the year: ' + esc(c.unlocked) + ' open now.</p>' : "") +
+      action + '</div>';
+  }
+
+  function coachingAdminHtml() {
+    if (!coaching) return '<div class="card"><div class="kicker">1-1 coaching</div><p>Loading…</p></div>';
+    if (coaching.error) return '<div class="card"><div class="kicker">1-1 coaching</div><p>' + esc(coaching.error) + '</p></div>';
+    var options = (coaching.events || []).map(function (e) {
+      var on = coaching.event && Number(coaching.event.id) === Number(e.id);
+      return '<option value="' + esc(e.id) + '"' + (on ? " selected" : "") + '>' + esc(e.title) + (e.minutes ? " · " + esc(e.minutes) + " min" : "") + '</option>';
+    }).join("");
+    var picker = coaching.calConnected
+      ? '<label for="coach-event">Cal.com event members book</label><select id="coach-event"><option value="">Choose an event</option>' + options + '</select>' +
+        '<div class="row"><button class="btn btn-secondary" id="coach-event-save" type="button">Use this event</button></div>'
+      : '<p>Cal.com is not connected to the worker, so sessions can\'t be counted yet.</p>';
+    var rows = (coaching.members || []).map(function (m) {
+      var status = m.used + "/" + m.sessionsIncluded + " used · " + (m.plan === "paid_in_full" ? "all open" : m.unlocked + " open");
+      if (m.cancelledOn) status += " · cancelled " + dayLabel(m.cancelledOn);
+      else if (m.nextUnlockOn) status += " · next opens " + dayLabel(m.nextUnlockOn);
+      return '<div class="coach-row" data-member="' + esc(m.id) + '"><div class="coach-head"><strong>' + esc(m.name) + '</strong><span>' + esc(status) + '</span></div>' +
+        (m.overBooked ? '<p class="flag">Booked more sessions than are open for their plan.</p>' : "") +
+        '<div class="coach-fields">' +
+        '<div><label>Plan</label><select data-field="plan"><option value="monthly"' + (m.plan === "monthly" ? " selected" : "") + '>Monthly</option><option value="paid_in_full"' + (m.plan === "paid_in_full" ? " selected" : "") + '>Paid in full</option></select></div>' +
+        '<div><label>Started</label><input type="date" data-field="startsOn" value="' + esc(m.startsOn) + '"></div>' +
+        '<div><label>Sessions</label><input type="number" min="0" max="24" data-field="sessionsIncluded" value="' + esc(m.sessionsIncluded) + '"></div>' +
+        '</div>' +
+        '<label class="check"><input type="checkbox" data-field="cancelled"' + (m.cancelledOn ? " checked" : "") + '> Stopped paying / cancelled</label>' +
+        '<div class="row"><button class="btn btn-secondary" data-coach-save type="button">Save</button></div></div>';
+    }).join("") || '<p>No members yet.</p>';
+    return '<div class="card" id="coach-card"><div class="kicker">1-1 coaching</div>' +
+      '<p>Each member\'s package includes 1-1 sessions, booked on the Cal.com event below. Monthly members get one more every 3 months; paid in full opens all of them. Tick cancelled if someone stops paying and they can\'t book more.</p>' +
+      picker + (coaching.countsUpToDate === false ? '<p class="flag" style="margin-top:10px;">Cal.com did not answer just now, so counts may be behind.</p>' : "") +
+      rows + '<div class="status" id="coach-status"></div></div>';
+  }
+
+  function loadCoaching() {
+    return api("/greenhouse/coaching").then(function (data) { coaching = data; }).catch(function (error) {
+      coaching = user && user.role === "facilitator" ? { error: error.message } : null;
+    });
+  }
+
+  function bindCoachingAdmin() {
+    var card = document.getElementById("coach-card");
+    if (!card) return;
+    var status = document.getElementById("coach-status");
+    function report(ok, text) { status.className = "status show " + (ok ? "good" : "bad"); status.textContent = text; }
+    var saveEvent = document.getElementById("coach-event-save");
+    if (saveEvent) saveEvent.addEventListener("click", function () {
+      var id = document.getElementById("coach-event").value;
+      if (!id) { report(false, "Choose an event first."); return; }
+      api("/greenhouse/coaching/event", { method: "POST", body: { eventTypeId: Number(id) } })
+        .then(loadCoaching).then(render).catch(function (error) { report(false, error.message); });
+    });
+    Array.prototype.forEach.call(card.querySelectorAll("[data-coach-save]"), function (button) {
+      button.addEventListener("click", function () {
+        var row = button.closest("[data-member]");
+        function val(field) { return row.querySelector('[data-field="' + field + '"]'); }
+        api("/greenhouse/coaching/member", {
+          method: "PUT",
+          body: {
+            userId: row.getAttribute("data-member"),
+            plan: val("plan").value,
+            startsOn: val("startsOn").value,
+            sessionsIncluded: Number(val("sessionsIncluded").value),
+            cancelled: val("cancelled").checked
+          }
+        }).then(loadCoaching).then(render).catch(function (error) { report(false, error.message); });
+      });
+    });
   }
 
   function bindLogin() {
@@ -594,6 +722,7 @@ textarea { min-height: 96px; resize: vertical; }
   }
 
   function bindFacilitator() {
+    bindCoachingAdmin();
     signOut();
     bindRoom();
     bindDownload();
@@ -686,7 +815,7 @@ textarea { min-height: 96px; resize: vertical; }
   }
 
   function refresh() {
-    var jobs = [api("/greenhouse/workshop").then(function (data) { workshop = data.workshop; })];
+    var jobs = [api("/greenhouse/workshop").then(function (data) { workshop = data.workshop; }), loadCoaching()];
     if (user.role === "member") {
       jobs.push(api("/greenhouse/journal").then(function (data) {
         journal = data.journal || { entries: {} };
