@@ -18,6 +18,19 @@ Log every change that touches pricing, booking, the worker, the database, Greenh
 
 ---
 
+## 2026-12-06 (Cursor)
+
+- `deployed` **Remove a member.** The facilitator People list and the 1-1 coaching list each have a Remove button with a confirm step. `POST /greenhouse/members/remove` deletes that person's rows in `gh_users`, `gh_journal`, `gh_checkins` and `gh_coaching`. A facilitator cannot remove themselves. Worker version `dd258172-8179-4619-972b-8c43518f52ee`.
+- `deployed` **No more seeded starter passwords.** Alex Chen is no longer inserted by the code. A facilitator is created only when none exists, using the Worker secret `GREENHOUSE_FACILITATOR_PASSWORD`, and an existing facilitator row is never overwritten. The secret was not set: a facilitator already exists, so the current sign-in is unchanged. Alex is still in the database until removed with the new button.
+- `deployed` **Passwords are hashed.** New and changed passwords are stored as `pbkdf2-sha256` (100,000 iterations, random salt). A plain-text password still signs in, and is rehashed on that sign-in. Login, password change, emailed member passwords and the facilitator seed all use the hash.
+- `deployed` **Midpoint email goes to every member with a saved commitment.** Members without one are skipped. The facilitator preview shows one example plus how many are ready and how many are skipped. Sending reports how many were sent, skipped and failed.
+- `deployed` **`letters/deploy.command` no longer hides the Cloudflare sign-in check.** `wrangler whoami` output is shown, and login runs only if that check fails. It still copies `greenhouse/index.html` to `letters/src/greenhouse.html` before deploy.
+- `deployed` **`orangery-pro-build-notes.md` is now a short pointer** to `README.md`, `AGENTS.md` and this log, including Letters and Greenhouse.
+
+**To do**
+- Change the Greenhouse facilitator password from the starter one before inviting real members (Luke, in Greenhouse). The next sign-in hashes whatever password is used; changing it stores a hash.
+- Retire beehiiv once Letters has run a while (delete the beehiiv API key in the old "5 Voices Lead Capture" script and remove its trigger).
+
 ## 2026-12-06 (Claude)
 
 - `deployed` **Greenhouse backend recovered into GitHub.** The live `orangery-letters` worker had `letters/src/greenhouse.js`, the Greenhouse routes in `index.js` and CORS changes (PUT, Authorization header) that were never pushed. A deploy from GitHub would have removed Greenhouse. Recovered exactly from the deployed source map and committed. Also added the missing `TOOLS` R2 binding (bucket `orangery-greenhouse`, the tool book) to `letters/wrangler.toml`.
@@ -30,14 +43,4 @@ Log every change that touches pricing, booking, the worker, the database, Greenh
 - Added this log, `AGENTS.md` / `CLAUDE.md` and `.cursor/rules/orangery.mdc` so Claude and Cursor both log changes and push before deploying.
 - **Group pricing decided:** year-long leader group, meets monthly, 6–12 people, $500/month or $5,000 paid in full, includes four 1-1 coaching sessions.
 
-**Known issues**
-- `letters/deploy.command` can freeze silently at "Checking your Cloudflare sign-in". Deploy with the Terminal commands above until it's fixed.
-
-**To do**
-- Change the Greenhouse facilitator password from the starter one before inviting real members (Luke, in Greenhouse).
-- Greenhouse has no way to remove a member, so the "Alex Chen" test account can't be removed yet. Add remove-member to the facilitator view, and stop the code seeding Alex (and the facilitator) with known starter passwords.
-- The midpoint email only goes to the first member alphabetically (a prototype leftover; its error text still names Alex). Make it send to every member with a saved commitment.
-- Greenhouse passwords are stored as plain text. Hash them, upgrading existing ones on next sign-in.
-- Fix `letters/deploy.command` freezing silently at the Cloudflare sign-in check.
-- Retire beehiiv once Letters has run a while (delete the beehiiv API key in the old "5 Voices Lead Capture" script and remove its trigger).
-- Update `orangery-pro-build-notes.md`, which predates Letters and Greenhouse.
+The open Greenhouse items from this entry (remove a member, stop seeding starter passwords, hash passwords, midpoint email to everyone, the deploy-script freeze, and the build notes) are done in the Cursor entry above. Still open: change the facilitator password before real invites, and retire beehiiv.
