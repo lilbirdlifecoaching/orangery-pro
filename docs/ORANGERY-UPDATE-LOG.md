@@ -20,6 +20,10 @@ Log every change that touches pricing, booking, the worker, the database, Greenh
 
 ## 2026-12-06 (Cursor)
 
+- `deployed` **5 Voices assessment link.** Public pages now link to the GiANT-hosted assessment at https://orangery.giantos.com/store/5-voices. It is on the guide page, the homepage 5 Voices tool card and free-resources card, and the footers of orangery.pro and orangery.team. The note says it takes about 15 minutes, Luke receives the result, and the person joins the Orangery letter. The free guide is unchanged.
+
+## 2026-12-06 (Cursor)
+
 - `deployed` **Remove a member.** The facilitator People list and the 1-1 coaching list each have a Remove button with a confirm step. `POST /greenhouse/members/remove` deletes that person's rows in `gh_users`, `gh_journal`, `gh_checkins` and `gh_coaching`. A facilitator cannot remove themselves. Worker version `dd258172-8179-4619-972b-8c43518f52ee`.
 - `deployed` **No more seeded starter passwords.** Alex Chen is no longer inserted by the code. A facilitator is created only when none exists, using the Worker secret `GREENHOUSE_FACILITATOR_PASSWORD`, and an existing facilitator row is never overwritten. The secret was not set: a facilitator already exists, so the current sign-in is unchanged. Alex is still in the database until removed with the new button.
 - `deployed` **Passwords are hashed.** New and changed passwords are stored as `pbkdf2-sha256` (100,000 iterations, random salt). A plain-text password still signs in, and is rehashed on that sign-in. Login, password change, emailed member passwords and the facilitator seed all use the hash.
