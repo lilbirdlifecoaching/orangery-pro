@@ -557,6 +557,55 @@ nav {
   color: rgba(243, 240, 232, 0.54);
 }
 
+.group-offer {
+  margin-top: 56px;
+  padding-top: 44px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.group-grid {
+  margin-top: 28px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+}
+
+.group-card {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 8px;
+  padding: 24px;
+}
+
+.group-card strong {
+  display: block;
+  margin: 12px 0 8px;
+  font-size: 16px;
+  color: var(--off);
+}
+
+.group-card p {
+  font-size: 14px;
+  line-height: 1.7;
+  color: rgba(243, 240, 232, 0.68);
+}
+
+.group-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 26px;
+}
+
+.group-actions .btn-secondary {
+  color: var(--off);
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.group-actions .btn-secondary:hover {
+  border-color: rgba(255, 255, 255, 0.7);
+}
+
 .stone-section {
   background: var(--stone);
   border-top: 1px solid var(--stone-deep);
@@ -1405,7 +1454,8 @@ footer {
   }
 
   .topics-grid,
-  .process-grid {
+  .process-grid,
+  .group-grid {
     grid-template-columns: 1fr;
   }
 
@@ -1457,6 +1507,7 @@ footer {
       </a>
       <ul class="nav-links">
         <li><a href="#offer">Offer</a></li>
+        <li><a href="#groups">Groups</a></li>
         <li><a href="#proof">Proof</a></li>
         <li><a href="#writing">Writing</a></li>
         <li><a href="orangery-team.html">Teams</a></li>
@@ -1479,6 +1530,7 @@ footer {
         <div class="hero-pills">
           <span class="pill">IC -> manager</span>
           <span class="pill">Bi-weekly coaching</span>
+          <span class="pill">Monthly group</span>
           <span class="pill">GiANT tools</span>
           <span class="pill">5 Voices</span>
           <span class="pill">Communication</span>
@@ -1640,6 +1692,33 @@ footer {
             </div>
           </div>
         </aside>
+      </div>
+
+      <div class="group-offer" id="groups">
+        <span class="eyebrow">Leadership support groups</span>
+        <h2 class="section-headline">Monthly live group coaching, with <em>1-1 support</em> you book on top.</h2>
+        <p class="section-sub">A small group of people leaders. One live call each month, in the same room. You work on the leadership you are actually doing. When a situation needs a private conversation, you book a 1-1 on top of the group.</p>
+        <div class="group-grid">
+          <article class="group-card fade-up">
+            <span class="point-number">01</span>
+            <strong>The monthly group</strong>
+            <p>One live call a month. You bring what is in front of you. You leave with one thing you are going to try.</p>
+          </article>
+          <article class="group-card fade-up">
+            <span class="point-number">02</span>
+            <strong>The same place between calls</strong>
+            <p>Members sign in to the Greenhouse for the next call, the commitment they made, and the tools the group uses.</p>
+          </article>
+          <article class="group-card fade-up">
+            <span class="point-number">03</span>
+            <strong>1-1 support, booked on top</strong>
+            <p>The group is the rhythm. A 1-1 is there when one conversation should not happen in the room. You book it when you need it.</p>
+          </article>
+        </div>
+        <div class="group-actions">
+          <a class="btn-primary" href="https://cal.com/lukehaythorpe/30min">Talk about joining -></a>
+          <a class="btn-secondary" href="greenhouse/">Member sign-in</a>
+        </div>
       </div>
     </div>
   </section>

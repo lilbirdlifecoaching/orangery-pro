@@ -18,6 +18,10 @@ Log every change that touches pricing, booking, the worker, the database, Greenh
 
 ---
 
+## 2026-12-10 (Cursor)
+
+- `deployed` **Leadership support groups outlined on the site.** orangery.pro now has a Groups section in the existing offer: monthly live group coaching, with 1-1 support booked on top. Same visual system as the rest of the page. The Greenhouse sign-in door uses that name. No price was added. The bi-weekly coaching offer is unchanged.
+
 ## 2026-12-06 (Cursor)
 
 - `deployed` **5 Voices assessment link.** Public pages now link to the GiANT-hosted assessment at https://orangery.giantos.com/store/5-voices. It is on the guide page, the homepage 5 Voices tool card and free-resources card, and the footers of orangery.pro and orangery.team. The note says it takes about 15 minutes, Luke receives the result, and the person joins the Orangery letter. The free guide is unchanged.
