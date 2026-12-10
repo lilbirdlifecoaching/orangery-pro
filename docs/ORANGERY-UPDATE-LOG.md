@@ -20,6 +20,10 @@ Log every change that touches pricing, booking, the worker, the database, Greenh
 
 ## 2026-12-10 (Cursor)
 
+- `deployed` **Signup and payment are on the coaching page.** The offer, the sign-up section, and the closing buttons now lead with a paid coaching session: 60 minutes, $249, payment collected on https://cal.com/lukehaythorpe/coaching. The chemistry call stays as the free conversation before someone pays. The $199 strategy session remains as a shorter paid option.
+
+## 2026-12-10 (Cursor)
+
 - `deployed` **One coaching offer, with the Greenhouse inside it.** The separate “leadership support groups” section was removed. The offer stays bi-weekly coaching. The Greenhouse is described as the community around that coaching, including the live group calls, not as a second programme. The sign-in door says the same.
 
 ## 2026-12-10 (Cursor)
