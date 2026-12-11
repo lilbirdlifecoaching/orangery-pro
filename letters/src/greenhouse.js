@@ -1092,11 +1092,16 @@ async function startCoachingCheckout(request, env) {
   params.set("subscription_data[metadata][name]", name);
   params.set("subscription_data[metadata][email]", email);
   params.set("line_items[0][quantity]", "1");
-  params.set("line_items[0][price_data][currency]", "usd");
-  params.set("line_items[0][price_data][unit_amount]", String(COACHING_PRICE_CENTS));
-  params.set("line_items[0][price_data][recurring][interval]", "month");
-  params.set("line_items[0][price_data][product_data][name]", "Orangery coaching");
-  params.set("line_items[0][price_data][product_data][description]", "Two coaching conversations a month, and the Greenhouse community.");
+  const priceId = String(env.STRIPE_COACHING_PRICE_ID || "").trim();
+  if (/^price_[A-Za-z0-9]+$/.test(priceId)) {
+    params.set("line_items[0][price]", priceId);
+  } else {
+    params.set("line_items[0][price_data][currency]", "usd");
+    params.set("line_items[0][price_data][unit_amount]", String(COACHING_PRICE_CENTS));
+    params.set("line_items[0][price_data][recurring][interval]", "month");
+    params.set("line_items[0][price_data][product_data][name]", "Orangery coaching");
+    params.set("line_items[0][price_data][product_data][description]", "Two coaching conversations a month, and the Greenhouse community.");
+  }
 
   const created = await stripeForm(env, "/v1/checkout/sessions", params);
   if (!created.ok) return json({ error: created.error }, created.status === 503 ? 503 : 502);

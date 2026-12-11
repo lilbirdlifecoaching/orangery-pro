@@ -20,6 +20,10 @@ Log every change that touches pricing, booking, the worker, the database, Greenh
 
 ## 2026-12-11 (Cursor)
 
+- `built in repo` **Checkout uses the Orangery sandbox price.** `STRIPE_SECRET_KEY` is on `orangery-letters`. A test checkout session opened in test mode. The worker uses `STRIPE_COACHING_PRICE_ID` when it is set (`price_1UlZFpDQun0qMpaOkAgg12Zh`, $500 a month). That price is sandbox-only. A live key needs its own live price.
+
+## 2026-12-11 (Cursor)
+
 - `deployed` **Orangery sandbox is the coaching Stripe account.** The CLI is on Orangery Solutions LLC sandbox `acct_1UlTWPDQun0qMpaO`, not lil bird. Accepted guide `iguide_61VuxAm0NsV6xKBt741DQun0qMpaO`: hosted Checkout subscription, flat $500 a month, no trial, Customer Portal for card and cancellation, Stripe's default failed-payment recovery, simple quotes for sales-led proposals, Stripe Tax threshold monitoring only (no collection until a registration exists), manual unique invoices with Orangery branding and a hosted invoice page. Sandbox product `prod_Vn9Yd8aYftiMVD`, price `price_1UlZFpDQun0qMpaOkAgg12Zh`. Sandbox webhook `we_1UlZFvDQun0qMpaOBABqFJf6` signing secret replaced the lil bird webhook secret on `orangery-letters`. Checkout still needs `STRIPE_SECRET_KEY` for this account. The public page still builds the price inline and does not use this Price id yet.
 
 ## 2026-12-11 (Cursor)

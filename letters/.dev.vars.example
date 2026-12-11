@@ -19,8 +19,11 @@ ADMIN_TOKEN=choose-a-long-random-password
 # Creates the Greenhouse facilitator only when none exists. Does not replace an existing sign-in.
 # GREENHOUSE_FACILITATOR_PASSWORD=choose-a-long-password
 
-# Stripe secret key for the $500/month coaching checkout. Same account as proposal payments.
-# STRIPE_SECRET_KEY=sk_live_...
+# Stripe secret key for the $500/month coaching checkout. Use the Orangery account.
+# A sandbox key starts with sk_test_. A live key starts with sk_live_.
+# STRIPE_SECRET_KEY=sk_test_...
+# Sandbox price for Orangery coaching, $500 a month. A live key needs a live price.
+# STRIPE_COACHING_PRICE_ID=price_...
 # Webhook signing secret for POST /greenhouse/stripe/webhook
 # Events: checkout.session.completed, customer.subscription.updated, customer.subscription.deleted
 # STRIPE_WEBHOOK_SECRET=whsec_...
