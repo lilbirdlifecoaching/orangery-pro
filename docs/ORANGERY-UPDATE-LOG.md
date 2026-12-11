@@ -20,7 +20,7 @@ Log every change that touches pricing, booking, the worker, the database, Greenh
 
 ## 2026-12-11 (Cursor)
 
-- `built in repo` **Checkout uses the Orangery sandbox price.** `STRIPE_SECRET_KEY` is on `orangery-letters`. A test checkout session opened in test mode. The worker uses `STRIPE_COACHING_PRICE_ID` when it is set (`price_1UlZFpDQun0qMpaOkAgg12Zh`, $500 a month). That price is sandbox-only. A live key needs its own live price.
+- `deployed` **Checkout uses the Orangery sandbox price.** Worker version `fe00d664-cabd-47a1-b07b-7f2bfb1460c8`. `STRIPE_SECRET_KEY` is on `orangery-letters`. A test checkout session opened in test mode. The worker uses `STRIPE_COACHING_PRICE_ID` when it is set (`price_1UlZFpDQun0qMpaOkAgg12Zh`, $500 a month). That price is sandbox-only. A live key needs its own live price.
 
 ## 2026-12-11 (Cursor)
 
