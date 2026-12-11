@@ -20,6 +20,10 @@ Log every change that touches pricing, booking, the worker, the database, Greenh
 
 ## 2026-12-11 (Cursor)
 
+- `built in repo` **Members can reschedule or cancel a booked session, and the digital tool book accepts typing on the lines.** Upcoming sessions show Reschedule (Cal.com, then back to the Greenhouse) and Cancel (confirmed on the page, then the time comes off the list). The notes field sits on the tool-page lines. It had been a normal box under the page because it was missing the overlay class.
+
+## 2026-12-11 (Cursor)
+
 - `deployed` **Coaching checkout is live on Orangery Solutions LLC.** Sign up and pay opens a live Stripe Checkout for $500 a month. Price `price_1UlZZGDgGcnQf1KlCCuRCkqL`, product `prod_Vn9sddeAk6dzMX`. A live checkout session was opened and then expired, so no card was charged. Webhook `we_1UlZZtDgGcnQf1KlzmN9mnFp` is on `orangery-letters` with the live secret key. A real card is now charged.
 
 ## 2026-12-11 (Cursor)

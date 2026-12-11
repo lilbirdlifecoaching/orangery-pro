@@ -30,8 +30,8 @@ body { margin: 0; font-family: var(--font); color: var(--char); background: #f4f
 .tool-jump { display: block; width: 100%; text-align: left; border: 0; background: transparent; padding: 7px 8px; border-radius: 4px; cursor: pointer; font-size: 13px; color: var(--char); }
 .tool-jump.on { background: var(--char); color: #fff; }
 .page-wrap { position: relative; background: #fff; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
-#tool-page { width: 100%; height: auto; display: block; background: #fff; }
-textarea.page-notes { position: absolute; z-index: 1; margin: 0; padding: 0; border: 0; border-radius: 0; min-height: 0; width: auto; background: transparent; box-shadow: none; resize: none; overflow: hidden; color: var(--char); font-family: var(--font); outline: none; }
+#tool-page { width: 100%; height: auto; display: block; background: #fff; pointer-events: none; }
+textarea.page-notes { position: absolute; z-index: 2; margin: 0; padding: 0; border: 0; border-radius: 0; min-height: 0; width: auto; background: transparent; box-shadow: none; resize: none; overflow: hidden; color: var(--char); font-family: var(--font); outline: none; pointer-events: auto; }
 @media (max-width: 800px) {
   .book-layout { grid-template-columns: 1fr; }
   .tool-index { max-height: 240px; }
@@ -80,7 +80,10 @@ textarea { min-height: 96px; resize: vertical; }
 .session-list { list-style: none; padding: 0; margin: 0 0 4px; }
 .session-list li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; }
 .session-list em { font-style: normal; color: var(--muted); font-size: 13px; }
+.session-list li > span { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
 .session-list a { color: var(--orange); }
+.session-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.session-actions a, .session-actions button { color: var(--orange); background: none; border: 0; padding: 0; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; text-decoration: none; }
 .coach-row { border-top: 1px solid var(--line); padding: 12px 0; }
 .coach-row .coach-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .coach-row .flag { color: #8a3a2a; font-weight: 600; }
@@ -133,6 +136,8 @@ select { width: 100%; border: 1px solid var(--line); border-radius: 4px; padding
   var payNote = "";
   var bookedJoin = "";
   var justBooked = false;
+  var sessionNote = "";
+  var sessionNoteBad = false;
   try {
     var arrival = new URLSearchParams(location.search);
     checkoutId = arrival.get("checkout") || "";
@@ -369,10 +374,12 @@ select { width: 100%; border: 1px solid var(--line); border-radius: 4px; padding
     if (!c.sessionsIncluded) return "";
     var pct = Math.min(100, Math.round((c.used / c.sessionsIncluded) * 100));
     var list = (c.sessions || []).map(function (s) {
-      var join = s.upcoming && s.meetingUrl
-        ? '<a href="' + esc(s.meetingUrl) + '" target="_blank" rel="noopener">Join the meeting</a>'
-        : "";
-      return '<li><span>' + esc(sessionWhen(s.start)) + (join ? "<br>" + join : "") + '</span><em>' + (s.upcoming ? "Booked" : "Done") + '</em></li>';
+      var links = [];
+      if (s.upcoming && s.meetingUrl) links.push('<a href="' + esc(s.meetingUrl) + '" target="_blank" rel="noopener">Join the meeting</a>');
+      if (s.upcoming && s.rescheduleUrl) links.push('<a href="' + esc(s.rescheduleUrl) + '">Reschedule</a>');
+      if (s.upcoming && s.uid) links.push('<button type="button" data-cancel-uid="' + esc(s.uid) + '" data-cancel-when="' + esc(sessionWhen(s.start)) + '">Cancel</button>');
+      var actions = links.length ? '<span class="session-actions">' + links.join("") + '</span>' : "";
+      return '<li><span>' + esc(sessionWhen(s.start)) + actions + '</span><em>' + (s.upcoming ? "Booked" : "Done") + '</em></li>';
     }).join("");
     var heading = c.cadence === "month"
       ? esc(c.used) + " of " + esc(c.sessionsIncluded) + " sessions booked this month"
@@ -384,7 +391,7 @@ select { width: 100%; border: 1px solid var(--line); border-radius: 4px; padding
       action = '<p>Booking opens soon. Luke will let you know.</p>';
     } else if (coaching.bookUrl) {
       action = '<div class="row"><a class="btn btn-primary" href="' + esc(coaching.bookUrl) + '">Book a session</a></div>' +
-        '<p style="margin-top:10px;font-size:13px;">After you book, this page opens again. The meeting link is on the session.</p>';
+        '<p style="margin-top:10px;font-size:13px;">After you book, this page opens again. The meeting link, reschedule, and cancel are on the session.</p>';
     } else if (c.cadence === "month" && c.nextUnlockOn) {
       action = '<p>Your sessions this month are booked. More open on ' + esc(dayLabel(c.nextUnlockOn)) + '.</p>';
     } else if (c.used >= c.sessionsIncluded) {
@@ -396,6 +403,7 @@ select { width: 100%; border: 1px solid var(--line); border-radius: 4px; padding
       '<h2>' + heading + '</h2>' +
       '<div class="sessions-meter" aria-hidden="true"><span style="width:' + pct + '%"></span></div>' +
       (list ? '<ul class="session-list">' + list + '</ul>' : '<p style="margin-bottom:10px;">No sessions booked yet.</p>') +
+      (sessionNote ? '<div class="status show ' + (sessionNoteBad ? "bad" : "good") + '">' + esc(sessionNote) + '</div>' : "") +
       (c.plan === "monthly" && !c.cancelledOn && c.unlocked < c.sessionsIncluded
         ? '<p style="margin:8px 0 10px;font-size:13px;">On the monthly plan your sessions open through the year: ' + esc(c.unlocked) + ' open now.</p>' : "") +
       action + '</div>';
@@ -575,7 +583,7 @@ select { width: 100%; border: 1px solid var(--line); border-radius: 4px; padding
       '<p class="kicker" style="color:var(--orange);font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;">Digital tool book</p>' +
       '<h1>' + esc(name) + '</h1>' +
       '<p class="lede">' + (bookIndex + 1) + ' of ' + bookNames.length + '. Type on the lines.</p>' +
-      '<div class="page-wrap"><canvas id="tool-page"></canvas><textarea id="page-notes" aria-label="Notes on this tool">' + esc(note) + '</textarea></div>' +
+      '<div class="page-wrap"><canvas id="tool-page"></canvas><textarea id="page-notes" class="page-notes" aria-label="Notes on this tool">' + esc(note) + '</textarea></div>' +
       '<div class="row"><button class="btn btn-secondary" id="book-prev" type="button"' + (bookIndex ? "" : " disabled") + '>Previous</button>' +
       '<button class="btn btn-primary" id="save-note" type="button">Save</button>' +
       '<button class="btn btn-secondary" id="book-next" type="button"' + (bookIndex < bookNames.length - 1 ? "" : " disabled") + '>Next</button></div>' +
@@ -626,7 +634,7 @@ select { width: 100%; border: 1px solid var(--line); border-radius: 4px; padding
       var viewport = page.getViewport({ scale: width / base.width });
       canvas.width = viewport.width;
       canvas.height = viewport.height;
-      return page.render({ canvasContext: canvas.getContext("2d"), viewport: viewport }).promise.then(placeNotes);
+      return page.render({ canvasContext: canvas.getContext("2d"), viewport: viewport }).promise.then(function () { placeNotes(); });
     }).catch(function () {
       var status = document.getElementById("note-status");
       if (!status) return;
@@ -635,13 +643,17 @@ select { width: 100%; border: 1px solid var(--line); border-radius: 4px; padding
     });
   }
 
-  function placeNotes() {
+  function placeNotes(retry) {
     var canvas = document.getElementById("tool-page");
     var field = document.getElementById("page-notes");
     if (!canvas || !field) return;
     var w = canvas.clientWidth;
     var h = canvas.clientHeight;
-    if (!w || !h) return;
+    if (!w || !h) {
+      if (!retry) requestAnimationFrame(function () { placeNotes(true); });
+      return;
+    }
+    field.style.position = "absolute";
     var firstLine = 508;
     var step = 18;
     var count = 14;
@@ -744,6 +756,7 @@ select { width: 100%; border: 1px solid var(--line); border-radius: 4px; padding
       });
     });
     bindDownload();
+    bindSessionActions();
     document.querySelectorAll("[data-peace]").forEach(function (button) {
       button.addEventListener("click", function () {
         api("/greenhouse/peace", { method: "POST", body: { value: Number(button.getAttribute("data-peace")) } }).then(function (data) {
@@ -771,6 +784,26 @@ select { width: 100%; border: 1px solid var(--line); border-radius: 4px; padding
     if (filled) filled.addEventListener("click", function () { printWorkbook(false); });
     var blank = document.getElementById("print-blank");
     if (blank) blank.addEventListener("click", function () { printWorkbook(true); });
+  }
+
+  function bindSessionActions() {
+    document.querySelectorAll("[data-cancel-uid]").forEach(function (button) {
+      button.addEventListener("click", function () {
+        var when = button.getAttribute("data-cancel-when") || "this session";
+        if (!window.confirm("Cancel " + when + "? That time comes off your list.")) return;
+        button.disabled = true;
+        api("/greenhouse/coaching/cancel", { method: "POST", body: { uid: button.getAttribute("data-cancel-uid") } }).then(function () {
+          sessionNoteBad = false;
+          sessionNote = "Cancelled. That time is open again.";
+          return loadCoaching();
+        }).then(render).catch(function (error) {
+          sessionNoteBad = true;
+          sessionNote = error.message;
+          button.disabled = false;
+          render();
+        });
+      });
+    });
   }
 
   function bindDownload() {

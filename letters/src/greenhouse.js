@@ -79,6 +79,7 @@ export async function handleGreenhouse(path, method, request, env) {
   if (path === "/greenhouse/coaching" && method === "GET") return coachingStatus(env, user);
   if (path === "/greenhouse/coaching/event" && method === "POST") return chooseCoachingEvent(request, env, user);
   if (path === "/greenhouse/coaching/member" && method === "PUT") return saveCoachingPlan(request, env, user);
+  if (path === "/greenhouse/coaching/cancel" && method === "POST") return cancelCoachingSession(request, env, user);
 
   return json({ error: "Not found" }, 404);
 }
@@ -983,7 +984,19 @@ function monthlyCoachingSummary(plan, bookings) {
     remaining: available,
     nextUnlockOn: !plan.cancelledOn && started && available === 0 ? nextMonthStart(now.month) : null,
     overBooked: Object.keys(counts).some((key) => counts[key] > included),
-    sessions: visible.map((row) => ({ start: row.start, upcoming: row.upcoming, meetingUrl: row.meetingUrl || "" }))
+    sessions: visible.map(sessionView)
+  };
+}
+
+function sessionView(row) {
+  const uid = /^[A-Za-z0-9_-]{4,100}$/.test(row.uid || "") ? row.uid : "";
+  const upcoming = !!row.upcoming;
+  return {
+    start: row.start,
+    upcoming,
+    meetingUrl: row.meetingUrl || "",
+    uid: upcoming ? uid : "",
+    rescheduleUrl: upcoming && uid ? "https://cal.com/reschedule/" + encodeURIComponent(uid) : ""
   };
 }
 
@@ -1003,7 +1016,7 @@ function coachingSummary(member, plan, bookings, today) {
     remaining: Math.max(0, plan.sessionsIncluded - used),
     nextUnlockOn,
     overBooked: used > unlocked,
-    sessions: bookings.map((row) => ({ start: row.start, upcoming: row.upcoming, meetingUrl: row.meetingUrl || "" }))
+    sessions: bookings.map(sessionView)
   };
 }
 
@@ -1011,6 +1024,35 @@ function bookingLink(event, member) {
   if (!event || !event.bookingUrl) return "";
   const join = event.bookingUrl.indexOf("?") === -1 ? "?" : "&";
   return event.bookingUrl + join + "name=" + encodeURIComponent(member.name) + "&email=" + encodeURIComponent(member.email);
+}
+
+async function cancelCoachingSession(request, env, user) {
+  if (user.role !== "member") return json({ error: "Only a member can change their own session." }, 403);
+  if (!env.CAL_API_KEY) return json({ error: "Booking is not connected yet." }, 503);
+  const body = await request.json().catch(() => ({}));
+  const uid = String(body.uid || "").trim();
+  if (!/^[A-Za-z0-9_-]{4,100}$/.test(uid)) return json({ error: "That session could not be found." }, 400);
+  const event = await coachingEvent(env);
+  if (!event) return json({ error: "Booking is not open." }, 400);
+  const listed = await coachingBookings(env, event.id);
+  if (!listed.ok) return json({ error: "Cal.com could not be reached. Try again in a minute." }, 502);
+  const mine = (listed.byEmail[user.email.toLowerCase()] || []).some((row) => row.uid === uid && row.upcoming);
+  if (!mine) return json({ error: "That session is not on your list." }, 404);
+  const res = await fetch("https://api.cal.com/v2/bookings/" + encodeURIComponent(uid) + "/cancel", {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + env.CAL_API_KEY,
+      "cal-api-version": "2026-02-25",
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({ cancellationReason: "Cancelled from the Greenhouse" })
+  });
+  const payload = await res.json().catch(() => ({}));
+  if (!res.ok || payload.status === "error") {
+    const message = payload && payload.error && (payload.error.message || payload.error.code);
+    return json({ error: message || "Cal.com could not cancel that session." }, 502);
+  }
+  return json({ ok: true });
 }
 
 async function coachingStatus(env, user) {
