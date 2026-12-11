@@ -80,6 +80,7 @@ textarea { min-height: 96px; resize: vertical; }
 .session-list { list-style: none; padding: 0; margin: 0 0 4px; }
 .session-list li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; }
 .session-list em { font-style: normal; color: var(--muted); font-size: 13px; }
+.session-list a { color: var(--orange); }
 .coach-row { border-top: 1px solid var(--line); padding: 12px 0; }
 .coach-row .coach-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .coach-row .flag { color: #8a3a2a; font-weight: 600; }
@@ -130,7 +131,20 @@ select { width: 100%; border: 1px solid var(--line); border-radius: 4px; padding
   var wantCheckin = /(?:\?|&)checkin=1/.test(location.search);
   var checkoutId = "";
   var payNote = "";
-  try { checkoutId = new URLSearchParams(location.search).get("checkout") || ""; } catch (e) { checkoutId = ""; }
+  var bookedJoin = "";
+  var justBooked = false;
+  try {
+    var arrival = new URLSearchParams(location.search);
+    checkoutId = arrival.get("checkout") || "";
+    var arrivedFromBooking = arrival.get("booked") === "1" || !!arrival.get("uid");
+    var arrivedLocation = arrival.get("location") || "";
+    if (arrivedFromBooking && !checkoutId) {
+      justBooked = true;
+      bookedJoin = arrivedLocation.indexOf("https://") === 0 ? arrivedLocation : "";
+      payNote = "You're booked. Your meeting link shows on the session below. If it is not there yet, refresh in a minute.";
+      history.replaceState({}, "", location.pathname);
+    }
+  } catch (e) { checkoutId = ""; }
 
   function esc(value) {
     return String(value == null ? "" : value)
@@ -327,8 +341,11 @@ select { width: 100%; border: 1px solid var(--line); border-radius: 4px; padding
   }
 
   function payNoteHtml() {
-    if (!payNote) return "";
-    return '<div class="card"><div class="kicker">You are in</div><p>' + esc(payNote) + '</p></div>';
+    if (!payNote && !bookedJoin) return "";
+    var join = bookedJoin
+      ? '<div class="row"><a class="btn btn-primary" href="' + esc(bookedJoin) + '" target="_blank" rel="noopener">Join the meeting</a></div>'
+      : "";
+    return '<div class="card"><div class="kicker">' + (justBooked ? "Booked" : "You are in") + '</div><p>' + esc(payNote) + '</p>' + join + '</div>';
   }
 
   function dayLabel(day) {
@@ -352,7 +369,10 @@ select { width: 100%; border: 1px solid var(--line); border-radius: 4px; padding
     if (!c.sessionsIncluded) return "";
     var pct = Math.min(100, Math.round((c.used / c.sessionsIncluded) * 100));
     var list = (c.sessions || []).map(function (s) {
-      return '<li><span>' + esc(sessionWhen(s.start)) + '</span><em>' + (s.upcoming ? "Booked" : "Done") + '</em></li>';
+      var join = s.upcoming && s.meetingUrl
+        ? '<a href="' + esc(s.meetingUrl) + '" target="_blank" rel="noopener">Join the meeting</a>'
+        : "";
+      return '<li><span>' + esc(sessionWhen(s.start)) + (join ? "<br>" + join : "") + '</span><em>' + (s.upcoming ? "Booked" : "Done") + '</em></li>';
     }).join("");
     var heading = c.cadence === "month"
       ? esc(c.used) + " of " + esc(c.sessionsIncluded) + " sessions booked this month"
@@ -363,8 +383,8 @@ select { width: 100%; border: 1px solid var(--line); border-radius: 4px; padding
     } else if (!coaching.ready) {
       action = '<p>Booking opens soon. Luke will let you know.</p>';
     } else if (coaching.bookUrl) {
-      action = '<div class="row"><a class="btn btn-primary" href="' + esc(coaching.bookUrl) + '" target="_blank" rel="noopener">Book a session</a></div>' +
-        '<p style="margin-top:10px;font-size:13px;">Just booked? Refresh this page in a minute and it will show here.</p>';
+      action = '<div class="row"><a class="btn btn-primary" href="' + esc(coaching.bookUrl) + '">Book a session</a></div>' +
+        '<p style="margin-top:10px;font-size:13px;">After you book, this page opens again. The meeting link is on the session.</p>';
     } else if (c.cadence === "month" && c.nextUnlockOn) {
       action = '<p>Your sessions this month are booked. More open on ' + esc(dayLabel(c.nextUnlockOn)) + '.</p>';
     } else if (c.used >= c.sessionsIncluded) {

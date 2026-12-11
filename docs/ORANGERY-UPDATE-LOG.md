@@ -20,6 +20,10 @@ Log every change that touches pricing, booking, the worker, the database, Greenh
 
 ## 2026-12-11 (Cursor)
 
+- `built in repo` **A booked session shows its meeting link, and booking returns to the Greenhouse.** Each upcoming session lists Join the meeting when Cal.com has an https link. Book a session stays on the same tab. The Greenhouse 1-1 event is set to return to `https://orangery.pro/greenhouse/?booked=1`, and that page says you're booked. Live Orangery checkout is prepared and not switched on: product `prod_Vn9sddeAk6dzMX`, price `price_1UlZZGDgGcnQf1KlCCuRCkqL` ($500 a month), webhook `we_1UlZZtDgGcnQf1KlzmN9mnFp`. The worker still uses the sandbox key, so the public button still opens a test checkout until the live secret key is stored with the live price and the live webhook secret.
+
+## 2026-12-11 (Cursor)
+
 - `deployed` **Checkout uses the Orangery sandbox price.** Worker version `fe00d664-cabd-47a1-b07b-7f2bfb1460c8`. `STRIPE_SECRET_KEY` is on `orangery-letters`. A test checkout session opened in test mode. The worker uses `STRIPE_COACHING_PRICE_ID` when it is set (`price_1UlZFpDQun0qMpaOkAgg12Zh`, $500 a month). That price is sandbox-only. A live key needs its own live price.
 
 ## 2026-12-11 (Cursor)

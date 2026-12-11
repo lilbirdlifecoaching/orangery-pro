@@ -739,6 +739,63 @@ function summarizeBooking(booking) {
   };
 }
 
+function httpsUrl(value) {
+  if (typeof value !== "string") return "";
+  const trimmed = value.trim();
+  if (trimmed.indexOf("https://") === 0) return trimmed;
+  const found = trimmed.match(/https:\/\/[^\s<>"']+/);
+  return found ? found[0] : "";
+}
+
+function meetingLink(booking) {
+  const refs = []
+    .concat(booking.meetingUrl, booking.meetingLink, booking.videoCallUrl)
+    .concat(booking.location)
+    .concat(booking.metadata && booking.metadata.videoCallUrl)
+    .concat(booking.metadata && booking.metadata.meetingUrl);
+  const references = Array.isArray(booking.references) ? booking.references : [];
+  for (const ref of references) refs.push(ref && (ref.meetingUrl || ref.url || ref.link));
+  for (const item of refs) {
+    const url = httpsUrl(item) || locationUrl(item);
+    if (url) return url;
+    if (item && typeof item === "object") {
+      const nested = httpsUrl(item.url) || httpsUrl(item.meetingUrl) || httpsUrl(item.videoCallUrl) || httpsUrl(item.link);
+      if (nested) return nested;
+    }
+  }
+  return "";
+}
+
+const BOOKING_RETURN = "https://orangery.pro/greenhouse/?booked=1";
+let bookingReturnReady = false;
+async function ensureBookingReturn(env, eventTypeId) {
+  if (bookingReturnReady || !env.CAL_API_KEY || !eventTypeId) return;
+  const headers = {
+    Authorization: "Bearer " + env.CAL_API_KEY,
+    "cal-api-version": "2026-06-12",
+    Accept: "application/json"
+  };
+  const url = "https://api.cal.com/v2/event-types/" + encodeURIComponent(eventTypeId);
+  const current = await fetch(url, { headers }).catch(() => null);
+  if (!current) return;
+  const body = await current.json().catch(() => ({}));
+  if (!current.ok) {
+    if (current.status >= 400 && current.status < 500) bookingReturnReady = true;
+    return;
+  }
+  const event = body.data || {};
+  if (event.successRedirectUrl === BOOKING_RETURN && event.forwardParamsSuccessRedirect !== false) {
+    bookingReturnReady = true;
+    return;
+  }
+  const updated = await fetch(url, {
+    method: "PATCH",
+    headers: Object.assign({ "Content-Type": "application/json" }, headers),
+    body: JSON.stringify({ successRedirectUrl: BOOKING_RETURN, forwardParamsSuccessRedirect: true })
+  }).catch(() => null);
+  if (updated && (updated.ok || (updated.status >= 400 && updated.status < 500))) bookingReturnReady = true;
+}
+
 function locationUrl(location) {
   if (!location) return "";
   if (typeof location === "string" && location.indexOf("https://") === 0) return location;
@@ -856,7 +913,12 @@ async function coachingBookings(env, eventTypeId) {
         const email = String(person.email || "").trim().toLowerCase();
         if (!email || seen[email]) continue;
         seen[email] = true;
-        (byEmail[email] = byEmail[email] || []).push({ uid: booking.uid || "", start, upcoming: status !== "past" });
+        (byEmail[email] = byEmail[email] || []).push({
+          uid: booking.uid || "",
+          start,
+          upcoming: status !== "past",
+          meetingUrl: meetingLink(booking)
+        });
       }
     }
   }
@@ -921,7 +983,7 @@ function monthlyCoachingSummary(plan, bookings) {
     remaining: available,
     nextUnlockOn: !plan.cancelledOn && started && available === 0 ? nextMonthStart(now.month) : null,
     overBooked: Object.keys(counts).some((key) => counts[key] > included),
-    sessions: visible.map((row) => ({ start: row.start, upcoming: row.upcoming }))
+    sessions: visible.map((row) => ({ start: row.start, upcoming: row.upcoming, meetingUrl: row.meetingUrl || "" }))
   };
 }
 
@@ -941,7 +1003,7 @@ function coachingSummary(member, plan, bookings, today) {
     remaining: Math.max(0, plan.sessionsIncluded - used),
     nextUnlockOn,
     overBooked: used > unlocked,
-    sessions: bookings.map((row) => ({ start: row.start, upcoming: row.upcoming }))
+    sessions: bookings.map((row) => ({ start: row.start, upcoming: row.upcoming, meetingUrl: row.meetingUrl || "" }))
   };
 }
 
@@ -955,6 +1017,7 @@ async function coachingStatus(env, user) {
   const today = new Date().toISOString().slice(0, 10);
   const event = await coachingEvent(env);
   const calConnected = !!env.CAL_API_KEY;
+  if (event) await ensureBookingReturn(env, event.id);
   const { ok, byEmail } = event ? await coachingBookings(env, event.id) : { ok: true, byEmail: {} };
 
   if (user.role === "member") {
