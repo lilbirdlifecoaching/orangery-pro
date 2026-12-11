@@ -20,7 +20,7 @@ Log every change that touches pricing, booking, the worker, the database, Greenh
 
 ## 2026-12-11 (Cursor)
 
-- `built in repo` **The next group call shows its title.** Members see the workshop title on the Next call card, above the date. The current title is “Orientation and welcome call.” The Title field in the facilitator workshop is what they see.
+- `deployed` **The next group call shows its title.** Worker version `44d1acc8-20f2-43e1-81aa-980cabd3f1af`. Members see the workshop title on the Next call card, above the date. The current title is “Orientation and welcome call.” The Title field in the facilitator workshop is what they see.
 
 ## 2026-12-11 (Cursor)
 
