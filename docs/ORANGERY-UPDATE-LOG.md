@@ -20,6 +20,10 @@ Log every change that touches pricing, booking, the worker, the database, Greenh
 
 ## 2026-12-11 (Cursor)
 
+- `built in repo` **The next group call shows its title.** Members see the workshop title on the Next call card, above the date. The current title is “Orientation and welcome call.” The Title field in the facilitator workshop is what they see.
+
+## 2026-12-11 (Cursor)
+
 - `deployed` **Members can reschedule or cancel a booked session, and the digital tool book accepts typing on the lines.** Worker version `2f79b7ed-b458-4d90-9936-04103168ae1a`. Upcoming sessions show Reschedule (Cal.com, then back to the Greenhouse) and Cancel (confirmed on the page, then the time comes off the list). The notes field sits on the tool-page lines. It had been a normal box under the page because it was missing the overlay class.
 
 ## 2026-12-11 (Cursor)

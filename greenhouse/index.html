@@ -245,8 +245,8 @@ select { width: 100%; border: 1px solid var(--line); border-radius: 4px; padding
     return chrome(
       payNoteHtml() +
       '<p class="kicker" style="color:var(--orange);font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;">' + esc(workshop.monthLabel || "") + '</p>' +
-      '<div class="card"><div class="kicker">Next call</div><h2>' + esc(whenLabel(workshop.startsAt)) + '</h2>' +
-      '<p>This is the next Leader Greenhouse session.</p>' +
+      '<div class="card"><div class="kicker">Next call</div><h2>' + esc(workshop.title || "Leader Greenhouse") + '</h2>' +
+      '<p>' + esc(whenLabel(workshop.startsAt)) + '</p>' +
       '<div class="row"><button class="btn btn-primary" id="join-room" type="button">Join the room</button></div>' +
       '<div id="room-slot" class="room-slot"></div></div>' +
       coachingCardHtml() +
@@ -316,12 +316,13 @@ select { width: 100%; border: 1px solid var(--line); border-radius: 4px; padding
     var w = workshop || {};
     var people = roster.map(rosterPersonHtml).join("") || '<p>No members yet.</p>';
     return chrome('<h1>Leader Greenhouse</h1><p class="lede">Set the next call, add the people who should be there, and see who checked in. You cannot read what they write.</p>' +
-      '<div class="card"><div class="kicker">Next call</div><h2>' + esc(whenLabel(w.startsAt)) + '</h2><p>Members see this date as the next call.</p></div>' +
+      '<div class="card"><div class="kicker">Next call</div><h2>' + esc(w.title || "Leader Greenhouse") + '</h2><p>' + esc(whenLabel(w.startsAt)) + '. Members see this title and time.</p></div>' +
       '<div class="card"><div class="kicker">Tools</div><p>The practice pages for the cohort. This opens the book from the signed-in library.</p>' +
       '<div class="row"><button class="btn btn-secondary" id="download-tools" type="button">Download the tool book</button></div>' +
       '<div class="status" id="tools-status"></div></div>' +
       '<form id="workshop-form" class="card"><div class="kicker">Workshop</div>' +
       '<label for="title">Title</label><input id="title" value="' + esc(w.title || "") + '">' +
+      '<p style="color:var(--muted);margin:-6px 0 0;">Members see this as the subject of the next group call.</p>' +
       '<label for="month">Month</label><input id="month" value="' + esc(w.monthLabel || "") + '">' +
       '<label for="when">Next call time</label><input id="when" value="' + esc(w.startsAt || "") + '">' +
       '<p style="color:var(--muted);margin:-6px 0 14px;">This is the moment members see under Next call. It is stored in UTC, for example 2027-01-14T17:00:00.000Z, which is 9:00 AM Pacific.</p>' +
