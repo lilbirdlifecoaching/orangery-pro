@@ -20,6 +20,10 @@ Log every change that touches pricing, booking, the worker, the database, Greenh
 
 ## 2026-12-11 (Cursor)
 
+- `deployed` **Coaching checkout is live on Orangery Solutions LLC.** Sign up and pay opens a live Stripe Checkout for $500 a month. Price `price_1UlZZGDgGcnQf1KlCCuRCkqL`, product `prod_Vn9sddeAk6dzMX`. A live checkout session was opened and then expired, so no card was charged. Webhook `we_1UlZZtDgGcnQf1KlzmN9mnFp` is on `orangery-letters` with the live secret key. A real card is now charged.
+
+## 2026-12-11 (Cursor)
+
 - `deployed` **A booked session shows its meeting link, and booking returns to the Greenhouse.** Worker version `60c18ead-49f9-4cfd-8b34-56af89bf5ec9`. Each upcoming session lists Join the meeting when Cal.com has an https link. Book a session stays on the same tab. The first signed-in Greenhouse load sets the Greenhouse 1-1 event to return to `https://orangery.pro/greenhouse/?booked=1`, and that page says you're booked. Live Orangery checkout is prepared and not switched on: product `prod_Vn9sddeAk6dzMX`, price `price_1UlZZGDgGcnQf1KlCCuRCkqL` ($500 a month), webhook `we_1UlZZtDgGcnQf1KlzmN9mnFp`. The worker still uses the sandbox key, so the public button still opens a test checkout until the live secret key is stored with the live price and the live webhook secret.
 
 ## 2026-12-11 (Cursor)
