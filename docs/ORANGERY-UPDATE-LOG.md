@@ -20,6 +20,10 @@ Log every change that touches pricing, booking, the worker, the database, Greenh
 
 ## 2026-12-11 (Cursor)
 
+- `deployed` **Coaching webhook is on Stripe.** Live endpoint `https://orangery-letters.cwwq46sn7m.workers.dev/greenhouse/stripe/webhook` for `checkout.session.completed`, `customer.subscription.updated`, and `customer.subscription.deleted`. The signing secret is stored on `orangery-letters` as `STRIPE_WEBHOOK_SECRET`. Checkout still cannot start: `STRIPE_SECRET_KEY` is not on this worker, and the existing proposal key cannot be copied out of Stripe.
+
+## 2026-12-11 (Cursor)
+
 - `deployed` **Sign up and pay opens the Greenhouse.** Worker version `51bd1646-ec7c-4592-8b60-a7c27a453b51`. The checkout route is live and currently answers that payment is not connected, because `STRIPE_SECRET_KEY` is not on this worker yet. Someone who is ready enters their name and email and pays $500 a month through Stripe. After payment they land signed in on their Leader Greenhouse page, with two sessions to book that month on the existing Greenhouse 1-1 event. A cancelled subscription stops new bookings. The chemistry call stays for people who want to talk first. Needs `STRIPE_SECRET_KEY` on the `orangery-letters` worker before a real payment can start, and `STRIPE_WEBHOOK_SECRET` so a cancellation closes booking. Webhook URL: `https://orangery-letters.cwwq46sn7m.workers.dev/greenhouse/stripe/webhook` (events `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`).
 
 ## 2026-12-10 (Cursor)
