@@ -886,6 +886,53 @@ nav {
   margin-top: 18px;
 }
 
+.booking-pay {
+  display: grid;
+  gap: 8px;
+  margin-top: 18px;
+  max-width: 420px;
+}
+
+.booking-pay label {
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.booking-pay input {
+  width: 100%;
+  border: 1px solid var(--stone-deep);
+  border-radius: 4px;
+  padding: 12px 14px;
+  font: 15px var(--font-body);
+  color: var(--char);
+  background: #fff;
+}
+
+.booking-pay input:focus {
+  outline: 2px solid var(--rust);
+  outline-offset: 1px;
+}
+
+.booking-pay .btn-primary {
+  margin-top: 8px;
+  justify-content: center;
+  cursor: pointer;
+  border: 0;
+  font-family: var(--font-body);
+}
+
+.booking-pay .btn-primary:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.booking-pay .booking-note {
+  color: var(--muted);
+  min-height: 1.2em;
+}
+
 .booking-actions .btn-primary {
   justify-content: center;
 }
@@ -1497,7 +1544,8 @@ footer {
         <h1 class="hero-title">Leadership got bigger.<br>So did the <em>human complexity.</em></h1>
         <p class="hero-sub">orangery.pro is coaching for professionals stepping into people leadership and realizing that great individual performance is not the same thing as leading a team. We help you lead people with more clarity, courage, and calm.</p>
         <div class="hero-actions">
-          <a class="btn-primary" href="https://cal.com/lukehaythorpe/30min">Book a chemistry call -></a>
+          <a class="btn-primary" href="#booking">Sign up and pay -></a>
+          <a class="btn-secondary" href="https://cal.com/lukehaythorpe/30min">Book a chemistry call</a>
         </div>
         <div class="hero-pills">
           <span class="pill">IC -> manager</span>
@@ -1587,7 +1635,7 @@ footer {
     <div class="section-inner">
       <span class="eyebrow">The coaching offer</span>
       <h2 class="section-headline">One clear offer for leaders who want to grow <em>without making it complicated.</em></h2>
-      <p class="section-sub">One offer. $500 a month. Two coaching conversations, and the Greenhouse community around them, including the live group calls. You start with a chemistry call.</p>
+      <p class="section-sub">One offer. $500 a month. Two coaching conversations, and the Greenhouse community around them, including the live group calls. Sign up and pay when you are ready, or start with a chemistry call.</p>
 
       <div class="offer-shell">
         <article class="offer-card offer-card-main fade-up">
@@ -1626,9 +1674,10 @@ footer {
           </div>
 
           <div class="offer-actions">
-            <a class="btn-primary" href="https://cal.com/lukehaythorpe/30min">Book a chemistry call -></a>
+            <a class="btn-primary" href="#booking">Sign up and pay -></a>
+            <a class="btn-secondary" href="https://cal.com/lukehaythorpe/30min">Book a chemistry call</a>
           </div>
-          <p class="offer-note">The chemistry call is the only call, and it is free. If it is a fit, coaching is $500 a month. <a href="greenhouse/">Member sign-in</a> is for people already coaching.</p>
+          <p class="offer-note">Already sure? Sign up and pay $500 a month. You land in the Greenhouse, where you book two sessions each month. The chemistry call is free if you want to talk first. <a href="greenhouse/">Member sign-in</a> is for people already coaching.</p>
         </article>
 
         <aside class="offer-card offer-card-side fade-up">
@@ -1870,8 +1919,8 @@ footer {
   <section class="booking-section" id="booking">
     <div class="section-inner">
       <span class="eyebrow">Sign up</span>
-      <h2 class="section-headline">Coaching is <em>$500 a month.</em> You start with a chemistry call.</h2>
-      <p class="section-sub">Two coaching conversations a month, and the Greenhouse community. The chemistry call is the only call. It is free, and it is how you begin.</p>
+      <h2 class="section-headline">Coaching is <em>$500 a month.</em> Sign up when you are ready.</h2>
+      <p class="section-sub">Two coaching conversations a month, and the Greenhouse community. Pay here and your Greenhouse opens, with the sessions you can book. The chemistry call is free if you want to talk first.</p>
 
       <div class="booking-shell">
         <div class="booking-card fade-up">
@@ -1883,19 +1932,24 @@ footer {
               <span class="booking-pill">Two conversations a month</span>
               <span class="booking-pill">Greenhouse included</span>
             </div>
-            <div class="booking-main-actions">
-              <a class="btn-primary" href="https://cal.com/lukehaythorpe/30min">Book a chemistry call -></a>
-            </div>
+            <form id="coaching-signup" class="booking-pay">
+              <label for="pay-name">Name</label>
+              <input id="pay-name" name="name" autocomplete="name" required>
+              <label for="pay-email">Email</label>
+              <input id="pay-email" name="email" type="email" autocomplete="email" required>
+              <button class="btn-primary" type="submit">Sign up and pay -></button>
+              <p class="booking-note" id="pay-status"></p>
+            </form>
           </div>
 
           <aside class="booking-panel">
             <span class="booking-panel-kicker">How you start</span>
             <div class="booking-price">Chemistry call</div>
-            <p class="booking-price-sub">Thirty minutes. No charge. We talk through your role and whether this coaching is the right fit. If it is, coaching is $500 a month.</p>
+            <p class="booking-price-sub">Thirty minutes. No charge. We talk through your role and whether this coaching is the right fit.</p>
             <ul class="booking-list">
-              <li>The only call</li>
-              <li>No charge</li>
-              <li>You decide afterwards whether to start</li>
+              <li>Free, if you want to talk first</li>
+              <li>No payment on this call</li>
+              <li>You can also sign up and pay directly</li>
             </ul>
             <div class="booking-actions">
               <a class="btn-primary" href="https://cal.com/lukehaythorpe/30min">Book a chemistry call -></a>
@@ -1977,13 +2031,13 @@ footer {
     <div class="section-inner">
       <span class="eyebrow">How it works</span>
       <h2 class="section-headline">A straightforward coaching rhythm that helps you <em>lead differently in real life.</em></h2>
-      <p class="section-sub">You start with a chemistry call. If it is a fit, coaching is $500 a month: two conversations, and the Greenhouse.</p>
+      <p class="section-sub">Sign up and pay when you are ready. Coaching is $500 a month: two conversations, and the Greenhouse. A chemistry call is there if you want to talk first.</p>
 
       <div class="process-grid">
         <article class="process-card fade-up">
           <span class="process-step">01</span>
-          <h3>Book a chemistry call</h3>
-          <p>Thirty minutes, no charge. If it is a fit, coaching is $500 a month.</p>
+          <h3>Sign up and pay</h3>
+          <p>$500 a month. Your Greenhouse opens with two sessions to book each month.</p>
         </article>
         <article class="process-card fade-up">
           <span class="process-step">02</span>
@@ -2013,7 +2067,7 @@ footer {
       <div class="faq-shell">
         <details class="faq-item fade-up">
           <summary>How do I sign up and pay?</summary>
-          <p>Book a chemistry call. That is the only call, and it is free. If it is a fit, coaching is $500 a month: two conversations a month, and the Greenhouse community. People already coaching sign in to the Greenhouse.</p>
+          <p>Enter your name and email under Sign up, then pay $500 a month. After payment, your Leader Greenhouse opens. From there you book two coaching sessions each month. The chemistry call is free if you want to talk before you pay. People already coaching sign in to the Greenhouse.</p>
         </details>
         <details class="faq-item fade-up">
           <summary>Is this for brand new managers only?</summary>
@@ -2083,10 +2137,11 @@ footer {
         <div>
           <span class="eyebrow" style="color: var(--rust);">Ready when you are</span>
           <h2>You do not need to figure out people leadership <em>by yourself.</em></h2>
-          <p>Coaching is $500 a month: two conversations, and the Greenhouse. It starts with a chemistry call.</p>
+          <p>Coaching is $500 a month: two conversations, and the Greenhouse. Sign up and pay, or start with a chemistry call.</p>
         </div>
         <div class="cta-actions">
-          <a class="btn-primary" href="https://cal.com/lukehaythorpe/30min">Book a chemistry call -></a>
+          <a class="btn-primary" href="#booking">Sign up and pay -></a>
+          <a class="btn-secondary" href="https://cal.com/lukehaythorpe/30min">Book a chemistry call</a>
         </div>
       </div>
     </div>
@@ -2134,6 +2189,32 @@ const fadeObserver = new IntersectionObserver((entries) => {
 }, { threshold: 0.15 });
 
 observers.forEach((node) => fadeObserver.observe(node));
+
+const payForm = document.getElementById("coaching-signup");
+if (payForm) {
+  payForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const status = document.getElementById("pay-status");
+    const button = payForm.querySelector("button");
+    const endpoint = document.querySelector('meta[name="orangery-letters-url"]').content.replace(/\/$/, "");
+    button.disabled = true;
+    status.textContent = "Opening secure payment…";
+    fetch(endpoint + "/greenhouse/checkout", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: document.getElementById("pay-name").value,
+        email: document.getElementById("pay-email").value
+      })
+    }).then((res) => res.json().catch(() => ({})).then((data) => {
+      if (!res.ok || !data.url) throw new Error(data.error || "Payment could not start.");
+      window.location.href = data.url;
+    })).catch((error) => {
+      button.disabled = false;
+      status.textContent = error.message;
+    });
+  });
+}
 
 </script>
 </body>

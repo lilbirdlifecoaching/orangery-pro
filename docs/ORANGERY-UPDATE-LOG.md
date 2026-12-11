@@ -18,6 +18,10 @@ Log every change that touches pricing, booking, the worker, the database, Greenh
 
 ---
 
+## 2026-12-11 (Cursor)
+
+- `built in repo` **Sign up and pay opens the Greenhouse.** Someone who is ready enters their name and email and pays $500 a month through Stripe. After payment they land signed in on their Leader Greenhouse page, with two sessions to book that month on the existing Greenhouse 1-1 event. A cancelled subscription stops new bookings. The chemistry call stays for people who want to talk first. Needs `STRIPE_SECRET_KEY` on the `orangery-letters` worker before a real payment can start, and `STRIPE_WEBHOOK_SECRET` so a cancellation closes booking. Webhook URL: `https://orangery-letters.cwwq46sn7m.workers.dev/greenhouse/stripe/webhook` (events `checkout.session.completed`, `customer.subscription.updated`, `customer.subscription.deleted`).
+
 ## 2026-12-10 (Cursor)
 
 - `deployed` **One offer: $500 a month, chemistry call only.** Ongoing coaching is the only paid offer: $500 a month, two coaching conversations, and the Greenhouse community (live group calls included). The chemistry call at https://cal.com/lukehaythorpe/30min is the only call, and it is free. The $249 session and the $199 strategy session are off the public page. There is no separate pay button; payment is arranged after the chemistry call. Homepage and the relationship tool.

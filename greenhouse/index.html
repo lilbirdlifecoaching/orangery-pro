@@ -128,6 +128,9 @@ select { width: 100%; border: 1px solid var(--line); border-radius: 4px; padding
   var mail = null;
   var coaching = null;
   var wantCheckin = /(?:\?|&)checkin=1/.test(location.search);
+  var checkoutId = "";
+  var payNote = "";
+  try { checkoutId = new URLSearchParams(location.search).get("checkout") || ""; } catch (e) { checkoutId = ""; }
 
   function esc(value) {
     return String(value == null ? "" : value)
@@ -217,10 +220,11 @@ select { width: 100%; border: 1px solid var(--line); border-radius: 4px; padding
 
   function homeHtml() {
     if (!workshop || !workshop.published) {
-      return chrome('<h1>Your workshop is not open yet.</h1><p class="lede">When this month is published, the room will show up here.</p>');
+      return chrome('<h1>Your Greenhouse.</h1><p class="lede">The next group call will show here once this month is open.</p>' + payNoteHtml() + coachingCardHtml());
     }
     var line = commitment();
     return chrome(
+      payNoteHtml() +
       '<p class="kicker" style="color:var(--orange);font-size:11px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;">' + esc(workshop.monthLabel || "") + '</p>' +
       '<div class="card"><div class="kicker">Next call</div><h2>' + esc(whenLabel(workshop.startsAt)) + '</h2>' +
       '<p>This is the next Leader Greenhouse session.</p>' +
@@ -322,6 +326,11 @@ select { width: 100%; border: 1px solid var(--line); border-radius: 4px; padding
       '<div class="card" id="roster-card"><div class="kicker">Who checked in</div>' + people + '</div>');
   }
 
+  function payNoteHtml() {
+    if (!payNote) return "";
+    return '<div class="card"><div class="kicker">You are in</div><p>' + esc(payNote) + '</p></div>';
+  }
+
   function dayLabel(day) {
     if (!day) return "";
     try {
@@ -345,21 +354,26 @@ select { width: 100%; border: 1px solid var(--line); border-radius: 4px; padding
     var list = (c.sessions || []).map(function (s) {
       return '<li><span>' + esc(sessionWhen(s.start)) + '</span><em>' + (s.upcoming ? "Booked" : "Done") + '</em></li>';
     }).join("");
+    var heading = c.cadence === "month"
+      ? esc(c.used) + " of " + esc(c.sessionsIncluded) + " sessions booked this month"
+      : esc(c.used) + " of " + esc(c.sessionsIncluded) + " sessions used";
     var action = "";
     if (c.cancelledOn) {
       action = '<p>Your coaching sessions have ended. Reply to any Greenhouse email if you would like to pick them up again.</p>';
     } else if (!coaching.ready) {
       action = '<p>Booking opens soon. Luke will let you know.</p>';
     } else if (coaching.bookUrl) {
-      action = '<div class="row"><a class="btn btn-primary" href="' + esc(coaching.bookUrl) + '" target="_blank" rel="noopener">Book a 1-1</a></div>' +
+      action = '<div class="row"><a class="btn btn-primary" href="' + esc(coaching.bookUrl) + '" target="_blank" rel="noopener">Book a session</a></div>' +
         '<p style="margin-top:10px;font-size:13px;">Just booked? Refresh this page in a minute and it will show here.</p>';
+    } else if (c.cadence === "month" && c.nextUnlockOn) {
+      action = '<p>Your sessions this month are booked. More open on ' + esc(dayLabel(c.nextUnlockOn)) + '.</p>';
     } else if (c.used >= c.sessionsIncluded) {
       action = '<p>You have used all ' + esc(c.sessionsIncluded) + ' sessions. If you would like more, just ask.</p>';
     } else if (c.nextUnlockOn) {
       action = '<p>Your next session opens on ' + esc(dayLabel(c.nextUnlockOn)) + '.</p>';
     }
-    return '<div class="card" id="coaching-card"><div class="kicker">1-1 coaching</div>' +
-      '<h2>' + esc(c.used) + ' of ' + esc(c.sessionsIncluded) + ' sessions used</h2>' +
+    return '<div class="card" id="coaching-card"><div class="kicker">' + (c.cadence === "month" ? "Your sessions" : "1-1 coaching") + '</div>' +
+      '<h2>' + heading + '</h2>' +
       '<div class="sessions-meter" aria-hidden="true"><span style="width:' + pct + '%"></span></div>' +
       (list ? '<ul class="session-list">' + list + '</ul>' : '<p style="margin-bottom:10px;">No sessions booked yet.</p>') +
       (c.plan === "monthly" && !c.cancelledOn && c.unlocked < c.sessionsIncluded
@@ -379,13 +393,15 @@ select { width: 100%; border: 1px solid var(--line); border-radius: 4px; padding
         '<div class="row"><button class="btn btn-secondary" id="coach-event-save" type="button">Use this event</button></div>'
       : '<p>Cal.com is not connected to the worker, so sessions can\'t be counted yet.</p>';
     var rows = (coaching.members || []).map(function (m) {
-      var status = m.used + "/" + m.sessionsIncluded + " used · " + (m.plan === "paid_in_full" ? "all open" : m.unlocked + " open");
+      var status = m.cadence === "month"
+        ? m.used + " of " + m.sessionsIncluded + " booked this month"
+        : m.used + "/" + m.sessionsIncluded + " used · " + (m.plan === "paid_in_full" ? "all open" : m.unlocked + " open");
       if (m.cancelledOn) status += " · cancelled " + dayLabel(m.cancelledOn);
       else if (m.nextUnlockOn) status += " · next opens " + dayLabel(m.nextUnlockOn);
       return '<div class="coach-row" data-member="' + esc(m.id) + '"><div class="coach-head"><strong>' + esc(m.name) + '</strong><span>' + esc(status) + '</span></div>' +
         (m.overBooked ? '<p class="flag">Booked more sessions than are open for their plan.</p>' : "") +
         '<div class="coach-fields">' +
-        '<div><label>Plan</label><select data-field="plan"><option value="monthly"' + (m.plan === "monthly" ? " selected" : "") + '>Monthly</option><option value="paid_in_full"' + (m.plan === "paid_in_full" ? " selected" : "") + '>Paid in full</option></select></div>' +
+        '<div><label>Plan</label><select data-field="plan"><option value="coaching"' + (m.plan === "coaching" ? " selected" : "") + '>Coaching, 2 a month</option><option value="monthly"' + (m.plan === "monthly" ? " selected" : "") + '>Monthly, across the year</option><option value="paid_in_full"' + (m.plan === "paid_in_full" ? " selected" : "") + '>Paid in full</option></select></div>' +
         '<div><label>Started</label><input type="date" data-field="startsOn" value="' + esc(m.startsOn) + '"></div>' +
         '<div><label>Sessions</label><input type="number" min="0" max="24" data-field="sessionsIncluded" value="' + esc(m.sessionsIncluded) + '"></div>' +
         '</div>' +
@@ -393,7 +409,7 @@ select { width: 100%; border: 1px solid var(--line); border-radius: 4px; padding
         '<div class="row"><button class="btn btn-secondary" data-coach-save type="button">Save</button><button class="btn btn-secondary" type="button" data-remove-member="' + esc(m.id) + '" data-remove-name="' + esc(m.name) + '">Remove</button></div></div>';
     }).join("") || '<p>No members yet.</p>';
     return '<div class="card" id="coach-card"><div class="kicker">1-1 coaching</div>' +
-      '<p>Each member\'s package includes 1-1 sessions, booked on the Cal.com event below. Monthly members get one more every 3 months; paid in full opens all of them. Tick cancelled if someone stops paying and they can\'t book more.</p>' +
+      '<p>People who sign up and pay get two sessions to book each month. Older monthly packages still open across the year, and paid in full opens all of them. Tick cancelled if someone stops paying and they can\'t book more.</p>' +
       picker + (coaching.countsUpToDate === false ? '<p class="flag" style="margin-top:10px;">Cal.com did not answer just now, so counts may be behind.</p>' : "") +
       rows + '<div class="status" id="coach-status"></div></div>';
   }
@@ -917,7 +933,29 @@ select { width: 100%; border: 1px solid var(--line); border-radius: 4px; padding
     });
   }
 
-  if (token) {
+  function enter(data) {
+    token = data.token;
+    localStorage.setItem("gh-token", token);
+    user = data.user;
+    return refresh();
+  }
+
+  if (checkoutId) {
+    api("/greenhouse/checkout/complete", { method: "POST", body: { sessionId: checkoutId } }).then(function (data) {
+      if (data.password) payNote = "The welcome email did not send. Your password is " + data.password + ". Change it on this page before you leave.";
+      else if (data.created) payNote = "You're in. A sign-in password is in your email, and your two sessions this month are ready to book.";
+      else payNote = "Your coaching is active. Your two sessions this month are ready to book.";
+      history.replaceState({}, "", location.pathname);
+      return enter(data);
+    }).catch(function (error) {
+      render();
+      var status = document.getElementById("login-status");
+      if (status) {
+        status.className = "status show bad";
+        status.textContent = error.message;
+      }
+    });
+  } else if (token) {
     api("/greenhouse/me").then(function (data) {
       user = data.user;
       return refresh();

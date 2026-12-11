@@ -18,3 +18,9 @@ ADMIN_TOKEN=choose-a-long-random-password
 
 # Creates the Greenhouse facilitator only when none exists. Does not replace an existing sign-in.
 # GREENHOUSE_FACILITATOR_PASSWORD=choose-a-long-password
+
+# Stripe secret key for the $500/month coaching checkout. Same account as proposal payments.
+# STRIPE_SECRET_KEY=sk_live_...
+# Webhook signing secret for POST /greenhouse/stripe/webhook
+# Events: checkout.session.completed, customer.subscription.updated, customer.subscription.deleted
+# STRIPE_WEBHOOK_SECRET=whsec_...

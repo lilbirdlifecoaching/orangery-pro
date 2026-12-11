@@ -52,6 +52,9 @@ export async function handleGreenhouse(path, method, request, env) {
 
   if (path === "/greenhouse/login" && method === "POST") return login(request, env);
   if (path === "/greenhouse/me" && method === "GET") return me(request, env);
+  if (path === "/greenhouse/checkout" && method === "POST") return startCoachingCheckout(request, env);
+  if (path === "/greenhouse/checkout/complete" && method === "POST") return completeCoachingCheckout(request, env);
+  if (path === "/greenhouse/stripe/webhook" && method === "POST") return coachingStripeWebhook(request, env);
 
   const user = await userFrom(request, env);
   if (!user) return json({ error: "Sign in required." }, 401);
@@ -96,6 +99,13 @@ async function ensureGreenhouse(env) {
   await env.DB.prepare(
     "CREATE TABLE IF NOT EXISTS gh_coaching (user_id TEXT PRIMARY KEY, plan TEXT NOT NULL DEFAULT 'monthly', starts_on TEXT NOT NULL, sessions_included INTEGER NOT NULL DEFAULT 4, cancelled_on TEXT, updated_at TEXT NOT NULL)"
   ).run();
+  for (const column of ["stripe_customer_id TEXT", "stripe_subscription_id TEXT"]) {
+    try {
+      await env.DB.prepare("ALTER TABLE gh_coaching ADD COLUMN " + column).run();
+    } catch (error) {
+      // The column is already there.
+    }
+  }
 
   const facilitator = await env.DB.prepare("SELECT id FROM gh_users WHERE role = 'facilitator' LIMIT 1").first();
   if (!facilitator) {
@@ -762,12 +772,15 @@ function json(body, status) {
 //
 // Protection for the monthly plan: sessions unlock over the year (with 4,
 // one every 3 months: at the start, month 3, month 6 and month 9). Paid in
-// full unlocks them all at once. Once a member is marked as cancelled,
-// nothing new unlocks and they can't book more.
+// full unlocks them all at once. The coaching plan is the public $500 month:
+// two sessions to book in each calendar month, counted in Pacific time.
+// Once a member is marked as cancelled, nothing new unlocks and they can't
+// book more.
 // ---------------------------------------------------------------------------
 
 var CAL_USERNAME = "lukehaythorpe";
-var COACHING_PLANS = ["monthly", "paid_in_full"];
+var COACHING_PLANS = ["monthly", "paid_in_full", "coaching"];
+var COACHING_PRICE_CENTS = 50000;
 
 function isoDay(value) {
   const day = String(value || "").slice(0, 10);
@@ -856,7 +869,64 @@ async function coachingBookings(env, eventTypeId) {
   return { ok, byEmail };
 }
 
+function pacificParts(value) {
+  const date = value instanceof Date ? value : new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/Los_Angeles",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit"
+  }).formatToParts(date);
+  const read = (type) => parts.find((part) => part.type === type).value;
+  const month = read("year") + "-" + read("month");
+  return { day: month + "-" + read("day"), month };
+}
+
+function nextMonthStart(monthKey) {
+  const [year, month] = monthKey.split("-").map(Number);
+  return new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 10);
+}
+
+function monthlyCoachingSummary(plan, bookings) {
+  const now = pacificParts(new Date());
+  const included = Math.max(0, plan.sessionsIncluded || 2);
+  const started = !plan.startsOn || plan.startsOn <= now.day;
+  const inMonth = (bookings || []).filter((row) => {
+    const when = pacificParts(row.start);
+    return when ? when.month === now.month : true;
+  });
+  const used = plan.cancelledOn || !started ? 0 : inMonth.length;
+  const unlocked = plan.cancelledOn || !started || !included ? 0 : included;
+  const available = Math.max(0, unlocked - used);
+  const counts = {};
+  for (const row of bookings || []) {
+    const when = pacificParts(row.start);
+    const key = when ? when.month : now.month;
+    counts[key] = (counts[key] || 0) + 1;
+  }
+  const visible = (bookings || []).filter((row) => {
+    const when = pacificParts(row.start);
+    return row.upcoming || !when || when.month === now.month;
+  });
+  return {
+    plan: "coaching",
+    cadence: "month",
+    startsOn: plan.startsOn,
+    sessionsIncluded: included,
+    cancelledOn: plan.cancelledOn,
+    unlocked,
+    used: plan.cancelledOn ? inMonth.length : used,
+    available,
+    remaining: available,
+    nextUnlockOn: !plan.cancelledOn && started && available === 0 ? nextMonthStart(now.month) : null,
+    overBooked: Object.keys(counts).some((key) => counts[key] > included),
+    sessions: visible.map((row) => ({ start: row.start, upcoming: row.upcoming }))
+  };
+}
+
 function coachingSummary(member, plan, bookings, today) {
+  if (plan.plan === "coaching") return monthlyCoachingSummary(plan, bookings);
   const { unlocked, nextUnlockOn } = unlockState(plan, today);
   const used = bookings.length;
   const available = plan.cancelledOn ? 0 : Math.max(0, unlocked - used);
@@ -964,4 +1034,272 @@ async function saveCoachingPlan(request, env, user) {
     "ON CONFLICT(user_id) DO UPDATE SET plan = excluded.plan, starts_on = excluded.starts_on, sessions_included = excluded.sessions_included, cancelled_on = excluded.cancelled_on, updated_at = excluded.updated_at"
   ).bind(member.id, plan, startsOn, included, cancelledOn, new Date().toISOString()).run();
   return json({ ok: true });
+}
+
+// ---------------------------------------------------------------------------
+// $500 / month coaching. Checkout creates the Greenhouse member after Stripe
+// confirms payment, then the browser signs them straight into the page where
+// they book two sessions a month.
+// ---------------------------------------------------------------------------
+
+function stripeKey(env) {
+  const key = String(env.STRIPE_SECRET_KEY || "").trim();
+  return /^sk_(test|live)_/.test(key) ? key : "";
+}
+
+function validEmail(email) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+}
+
+async function stripeForm(env, path, params) {
+  const key = stripeKey(env);
+  if (!key) return { ok: false, status: 503, error: "Payment is not connected yet." };
+  const res = await fetch("https://api.stripe.com" + path, {
+    method: params ? "POST" : "GET",
+    headers: {
+      Authorization: "Bearer " + key,
+      ...(params ? { "Content-Type": "application/x-www-form-urlencoded" } : {})
+    },
+    body: params ? params.toString() : undefined
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    const message = data && data.error && data.error.message ? String(data.error.message).slice(0, 180) : "Stripe did not accept that.";
+    return { ok: false, status: res.status, error: message };
+  }
+  return { ok: true, data };
+}
+
+async function startCoachingCheckout(request, env) {
+  const body = await request.json().catch(() => ({}));
+  const name = clip(body.name, 80);
+  const email = String(body.email || "").trim().toLowerCase();
+  if (!name || !validEmail(email)) return json({ error: "Add your name and email." }, 400);
+  const existing = await env.DB.prepare("SELECT role FROM gh_users WHERE email = ?").bind(email).first();
+  if (existing && existing.role === "facilitator") return json({ error: "Use a different email for coaching." }, 400);
+
+  const site = String(env.SITE_URL || "https://orangery.pro").replace(/\/$/, "");
+  const params = new URLSearchParams();
+  params.set("mode", "subscription");
+  params.set("success_url", site + "/greenhouse/?checkout={CHECKOUT_SESSION_ID}");
+  params.set("cancel_url", site + "/orangery-pro.html#booking");
+  params.set("customer_email", email);
+  params.set("client_reference_id", "coaching-" + email.slice(0, 80));
+  params.set("metadata[purpose]", "orangery-coaching");
+  params.set("metadata[name]", name);
+  params.set("metadata[email]", email);
+  params.set("subscription_data[metadata][purpose]", "orangery-coaching");
+  params.set("subscription_data[metadata][name]", name);
+  params.set("subscription_data[metadata][email]", email);
+  params.set("line_items[0][quantity]", "1");
+  params.set("line_items[0][price_data][currency]", "usd");
+  params.set("line_items[0][price_data][unit_amount]", String(COACHING_PRICE_CENTS));
+  params.set("line_items[0][price_data][recurring][interval]", "month");
+  params.set("line_items[0][price_data][product_data][name]", "Orangery coaching");
+  params.set("line_items[0][price_data][product_data][description]", "Two coaching conversations a month, and the Greenhouse community.");
+
+  const created = await stripeForm(env, "/v1/checkout/sessions", params);
+  if (!created.ok) return json({ error: created.error }, created.status === 503 ? 503 : 502);
+  return json({ ok: true, url: created.data.url });
+}
+
+async function completeCoachingCheckout(request, env) {
+  const body = await request.json().catch(() => ({}));
+  const sessionId = String(body.sessionId || "");
+  if (!/^cs_[A-Za-z0-9_]+$/.test(sessionId)) return json({ error: "That payment could not be opened." }, 400);
+  const found = await stripeForm(env, "/v1/checkout/sessions/" + encodeURIComponent(sessionId));
+  if (!found.ok) return json({ error: "That payment could not be confirmed." }, found.status === 503 ? 503 : 400);
+  const session = found.data;
+  if (!session.metadata || session.metadata.purpose !== "orangery-coaching") {
+    return json({ error: "That payment is not for coaching." }, 400);
+  }
+  if (session.status !== "complete" || (session.payment_status !== "paid" && session.payment_status !== "no_payment_required")) {
+    return json({ error: "Payment is not complete yet." }, 402);
+  }
+  const opened = await openCoachingMembership(env, {
+    name: session.metadata.name || "",
+    email: session.metadata.email || session.customer_details && session.customer_details.email || session.customer_email || "",
+    customerId: typeof session.customer === "string" ? session.customer : "",
+    subscriptionId: typeof session.subscription === "string" ? session.subscription : ""
+  });
+  if (!opened.ok) return json({ error: opened.error }, opened.status || 400);
+  const payload = { ok: true, token: opened.token, user: publicUser(opened.user), emailed: opened.emailed, created: opened.created };
+  if (opened.created && !opened.emailed) payload.password = opened.password;
+  return json(payload);
+}
+
+async function openCoachingMembership(env, details) {
+  const email = String(details.email || "").trim().toLowerCase();
+  const name = clip(details.name, 80) || email.split("@")[0];
+  if (!validEmail(email)) return { ok: false, status: 400, error: "The payment did not include an email." };
+  let user = await env.DB.prepare("SELECT * FROM gh_users WHERE email = ?").bind(email).first();
+  if (user && user.role === "facilitator") return { ok: false, status: 400, error: "That email can't be used for a member sign-in." };
+
+  let created = false;
+  let password = "";
+  let emailed = false;
+  if (!user) {
+    password = generatedPassword();
+    const id = crypto.randomUUID().replace(/-/g, "").slice(0, 16);
+    const now = new Date().toISOString();
+    try {
+      await env.DB.prepare(
+        "INSERT INTO gh_users (id, email, name, role, password, token, created_at) VALUES (?, ?, ?, 'member', ?, NULL, ?)"
+      ).bind(id, email, name, await hashPassword(password), now).run();
+      created = true;
+    } catch (error) {
+      user = await env.DB.prepare("SELECT * FROM gh_users WHERE email = ?").bind(email).first();
+      if (!user) return { ok: false, status: 500, error: "The Greenhouse account could not be created." };
+    }
+    if (created) {
+      try {
+        const sent = await emailCoachingWelcome(env, { name, email }, password);
+        emailed = !!sent.ok;
+      } catch (error) {
+        emailed = false;
+      }
+      user = await env.DB.prepare("SELECT * FROM gh_users WHERE id = ?").bind(id).first();
+    }
+  }
+
+  const token = crypto.randomUUID().replace(/-/g, "");
+  await env.DB.prepare("UPDATE gh_users SET token = ? WHERE id = ?").bind(token, user.id).run();
+  user.token = token;
+
+  const today = pacificParts(new Date()).day;
+  const current = await env.DB.prepare("SELECT starts_on FROM gh_coaching WHERE user_id = ?").bind(user.id).first();
+  const startsOn = (current && isoDay(current.starts_on)) || today;
+  const now = new Date().toISOString();
+  await env.DB.prepare(
+    "INSERT INTO gh_coaching (user_id, plan, starts_on, sessions_included, cancelled_on, updated_at, stripe_customer_id, stripe_subscription_id) VALUES (?, 'coaching', ?, 2, NULL, ?, ?, ?) " +
+    "ON CONFLICT(user_id) DO UPDATE SET plan = 'coaching', sessions_included = 2, cancelled_on = NULL, updated_at = excluded.updated_at, " +
+    "stripe_customer_id = COALESCE(excluded.stripe_customer_id, gh_coaching.stripe_customer_id), " +
+    "stripe_subscription_id = COALESCE(excluded.stripe_subscription_id, gh_coaching.stripe_subscription_id)"
+  ).bind(user.id, startsOn, now, details.customerId || null, details.subscriptionId || null).run();
+
+  if (created) {
+    try { await emailLukeSignup(env, { name, email }, emailed); } catch (error) { /* Luke's notice is optional. */ }
+  }
+  return { ok: true, user, token, created, emailed, password };
+}
+
+async function emailCoachingWelcome(env, person, password) {
+  if (!env.RESEND_API_KEY) return { ok: false, error: "Email is not set up on this worker yet." };
+  const first = String(person.name || "").split(" ")[0] || "there";
+  const text = [
+    "Hi " + first + ",",
+    "",
+    "You're signed up for Orangery coaching: $500 a month, two conversations, and the Greenhouse.",
+    "",
+    "Your Greenhouse is here:",
+    "https://orangery.pro/greenhouse/",
+    "",
+    "Email: " + person.email,
+    "Password: " + password,
+    "",
+    "From that page you can book your two sessions this month. Change this password after you sign in.",
+    "",
+    "Luke"
+  ].join("\n");
+  return sendPlainEmail(env, person.email, "Your Orangery coaching and Greenhouse", text);
+}
+
+async function emailLukeSignup(env, person, welcomeSent) {
+  const to = env.REPLY_TO || "";
+  if (!to) return;
+  const text = [
+    person.name + " (" + person.email + ") paid for Orangery coaching at $500 a month.",
+    "They have a Greenhouse sign-in and two sessions to book each month.",
+    welcomeSent ? "The welcome email went out." : "The welcome email did not send. They may need a new password if they did not stay signed in."
+  ].join("\n");
+  await sendPlainEmail(env, to, "New coaching signup", text);
+}
+
+async function sendPlainEmail(env, to, subject, text) {
+  if (!env.RESEND_API_KEY || !to) return { ok: false, error: "Email is not set up on this worker yet." };
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + env.RESEND_API_KEY,
+      "Content-Type": "application/json"
+    },
+    body: JSON.stringify({
+      from: env.FROM_EMAIL || "Luke at Orangery <letters@orangery.pro>",
+      to: [to],
+      reply_to: env.REPLY_TO || undefined,
+      subject,
+      text
+    })
+  });
+  if (res.ok) return { ok: true };
+  const data = await res.json().catch(() => ({}));
+  const detail = data && data.message ? String(data.message).slice(0, 180) : "The email did not send.";
+  return { ok: false, error: detail };
+}
+
+async function coachingStripeWebhook(request, env) {
+  const key = stripeKey(env);
+  const secret = String(env.STRIPE_WEBHOOK_SECRET || "").trim();
+  if (!key || !secret) return json({ error: "Webhook is not configured." }, 503);
+  const raw = await request.text();
+  const valid = await verifyStripeSignature(raw, request.headers.get("stripe-signature") || "", secret);
+  if (!valid) return json({ error: "Invalid signature." }, 400);
+  let event;
+  try { event = JSON.parse(raw); } catch (error) { return json({ error: "Invalid payload." }, 400); }
+  const object = event.data && event.data.object;
+  if (!object) return json({ received: true });
+
+  if (event.type === "checkout.session.completed" && object.metadata && object.metadata.purpose === "orangery-coaching") {
+    if (object.status === "complete" && (object.payment_status === "paid" || object.payment_status === "no_payment_required")) {
+      await openCoachingMembership(env, {
+        name: object.metadata.name || "",
+        email: object.metadata.email || object.customer_email || "",
+        customerId: typeof object.customer === "string" ? object.customer : "",
+        subscriptionId: typeof object.subscription === "string" ? object.subscription : ""
+      });
+    }
+  }
+
+  const ended = event.type === "customer.subscription.deleted" ||
+    (event.type === "customer.subscription.updated" && (object.status === "canceled" || object.status === "unpaid"));
+  if (ended && object.metadata && object.metadata.purpose === "orangery-coaching" && object.id) {
+    const today = pacificParts(new Date()).day;
+    await env.DB.prepare(
+      "UPDATE gh_coaching SET cancelled_on = ?, updated_at = ? WHERE stripe_subscription_id = ? AND (cancelled_on IS NULL OR cancelled_on = '')"
+    ).bind(today, new Date().toISOString(), object.id).run();
+  }
+  return json({ received: true });
+}
+
+async function verifyStripeSignature(rawBody, header, secret) {
+  if (!header || !secret) return false;
+  const parts = {};
+  String(header).split(",").forEach((item) => {
+    const pair = item.split("=");
+    if (pair.length < 2) return;
+    const key = pair[0].trim();
+    const value = pair.slice(1).join("=").trim();
+    if (!parts[key]) parts[key] = [];
+    parts[key].push(value);
+  });
+  const timestamp = parts.t && parts.t[0];
+  const signatures = parts.v1 || [];
+  if (!timestamp || !signatures.length) return false;
+  const age = Math.floor(Date.now() / 1000) - Number(timestamp);
+  if (!Number.isFinite(age) || age > 300 || age < -30) return false;
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const sigBuf = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(timestamp + "." + rawBody));
+  const expected = Array.from(new Uint8Array(sigBuf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+  return signatures.some((signature) => {
+    if (signature.length !== expected.length) return false;
+    let out = 0;
+    for (let i = 0; i < expected.length; i++) out |= expected.charCodeAt(i) ^ signature.charCodeAt(i);
+    return out === 0;
+  });
 }
