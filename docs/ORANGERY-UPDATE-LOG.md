@@ -20,6 +20,10 @@ Log every change that touches pricing, booking, the worker, the database, Greenh
 
 ## 2026-12-10 (Cursor)
 
+- `deployed` **One offer: $500 a month, chemistry call only.** Ongoing coaching is the only paid offer: $500 a month, two coaching conversations, and the Greenhouse community (live group calls included). The chemistry call at https://cal.com/lukehaythorpe/30min is the only call, and it is free. The $249 session and the $199 strategy session are off the public page. There is no separate pay button; payment is arranged after the chemistry call. Homepage and the relationship tool.
+
+## 2026-12-10 (Cursor)
+
 - `deployed` **Signup and payment are on the coaching page.** The offer, the sign-up section, and the closing buttons now lead with a paid coaching session: 60 minutes, $249, payment collected on https://cal.com/lukehaythorpe/coaching. The chemistry call stays as the free conversation before someone pays. The $199 strategy session remains as a shorter paid option.
 
 ## 2026-12-10 (Cursor)
