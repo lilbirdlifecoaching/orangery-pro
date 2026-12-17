@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A room for leaders</title>
+<meta name="description" content="An emotional support group for leaders. A small circle for the weight you don't put in the team meeting.">
+<link rel="canonical" href="https://orangery.pro/circle/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://orangery.pro/circle/">
+<meta property="og:title" content="A room for leaders">
+<meta property="og:description" content="An emotional support group for leaders. A small circle for the weight you don't put in the team meeting.">
+<meta property="og:image" content="https://orangery.pro/circle/og.png">
+<meta property="og:image:width" content="2400">
+<meta property="og:image:height" content="1254">
+<meta property="og:image:alt" content="Somewhere to set it down. An emotional support group for leaders.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="A room for leaders">
+<meta name="twitter:description" content="An emotional support group for leaders. A small circle for the weight you don't put in the team meeting.">
+<meta name="twitter:image" content="https://orangery.pro/circle/og.png">
+<link rel="icon" href="../ORANGE.png" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:ital,wght@0,500;1,500&display=swap" rel="stylesheet">
+<style>
+:root { --char: #121417; --muted: #5c6570; --line: #e6e8eb; --orange: #f07828; --font: "IBM Plex Sans", system-ui, sans-serif; --display: "IBM Plex Serif", Georgia, serif; }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; font-family: var(--font); color: var(--char); background: #f4f1ea; }
+.page { min-height: 100vh; display: grid; place-items: center; padding: 32px 18px; }
+.card { width: min(480px, 100%); background: #fff; border-radius: 18px; padding: 32px 28px 26px; position: relative; box-shadow: 0 24px 70px rgba(18, 20, 23, 0.08); }
+.card::before { content: ""; position: absolute; top: 0; left: 28px; right: 28px; height: 2px; background: var(--orange); }
+.brand { display: flex; align-items: center; gap: 10px; margin-bottom: 22px; color: inherit; text-decoration: none; font-weight: 600; letter-spacing: -0.03em; }
+.brand img { width: 28px; height: 28px; }
+.kicker { font-size: 11px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--orange); margin: 0 0 8px; }
+h1 { margin: 0 0 10px; font-family: var(--display); font-weight: 500; font-size: clamp(34px, 6vw, 44px); letter-spacing: -0.03em; line-height: 1.05; }
+h1 em { font-style: italic; color: var(--orange); }
+.lede { margin: 0 0 18px; color: var(--muted); }
+label { display: block; margin: 12px 0 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+input, textarea { width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 12px 13px; font: inherit; color: var(--char); background: #fff; }
+textarea { min-height: 88px; resize: vertical; }
+button { width: 100%; margin-top: 16px; border: 0; border-radius: 4px; padding: 14px 16px; background: var(--orange); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+button:disabled { opacity: 0.6; cursor: wait; }
+.status { min-height: 1.3em; margin: 12px 0 0; color: var(--muted); }
+.hp { position: absolute; left: -9999px; }
+</style>
+</head>
+<body>
+<main class="page">
+  <div class="card">
+    <a class="brand" href="../orangery-pro.html"><img src="../ORANGE.png" alt="">orangery.pro</a>
+    <p class="kicker">For leaders</p>
+    <h1>Somewhere to <em>set it down.</em></h1>
+    <p class="lede">An emotional support group for leaders. Not a course. A small circle for the weight you don't put in the team meeting. Leave your name, and Luke will write back.</p>
+    <form id="circle-form">
+      <label class="hp" aria-hidden="true">Leave this empty<input type="text" name="website" tabindex="-1" autocomplete="off"></label>
+      <label for="circle-name">Name</label>
+      <input id="circle-name" name="name" autocomplete="name" required>
+      <label for="circle-email">Email</label>
+      <input id="circle-email" name="email" type="email" autocomplete="email" required>
+      <label for="circle-note">Anything you want him to know</label>
+      <textarea id="circle-note" name="note" maxlength="800"></textarea>
+      <button type="submit">I'm interested</button>
+      <p class="status" id="circle-status" role="status"></p>
+    </form>
+  </div>
+</main>
+<script>
+document.getElementById("circle-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const status = document.getElementById("circle-status");
+  const button = form.querySelector("button");
+  const data = new FormData(form);
+  button.disabled = true;
+  status.textContent = "Sending…";
+  fetch("https://orangery-letters.cwwq46sn7m.workers.dev/interest", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      name: data.get("name"),
+      email: data.get("email"),
+      note: data.get("note"),
+      website: data.get("website")
+    })
+  }).then((res) => res.json().catch(() => ({})).then((body) => {
+    if (!res.ok || !body.ok) throw new Error(body.error || "That didn't send. Try again in a minute.");
+    form.reset();
+    status.textContent = "Luke has it. He'll write to you.";
+  })).catch((error) => {
+    status.textContent = error.message;
+  }).finally(() => {
+    button.disabled = false;
+  });
+});
+</script>
+</body>
+</html>
