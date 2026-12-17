@@ -20,7 +20,7 @@ Log every change that touches pricing, booking, the worker, the database, Greenh
 
 ## 2026-12-17 (Cursor)
 
-- `built in repo` **A direct link for the support circle.** https://orangery.pro/circle/ opens the interest form. The LinkedIn preview uses `circle/og.png` (2400×1254): “Somewhere to set it down.” Existing page copy is unchanged.
+- `deployed` **A direct link for the support circle.** https://orangery.pro/circle/ opens the interest form. The LinkedIn preview uses `circle/og.png` (2400×1254): “Somewhere to set it down.” Existing page copy is unchanged.
 
 ## 2026-12-17 (Cursor)
 
