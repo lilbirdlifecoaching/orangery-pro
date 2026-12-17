@@ -140,7 +140,7 @@ select { width: 100%; border: 1px solid var(--line); border-radius: 4px; padding
   var sessionNoteBad = false;
   try {
     var arrival = new URLSearchParams(location.search);
-    checkoutId = arrival.get("checkout") || "";
+    checkoutId = arrival.get("checkout") || arrival.get("session") || "";
     var arrivedFromBooking = arrival.get("booked") === "1" || !!arrival.get("uid");
     var arrivedLocation = arrival.get("location") || "";
     if (arrivedFromBooking && !checkoutId) {
@@ -369,12 +369,8 @@ select { width: 100%; border: 1px solid var(--line); border-radius: 4px; padding
     } catch (e) { return iso || ""; }
   }
 
-  function coachingCardHtml() {
-    if (!coaching || !coaching.coaching) return "";
-    var c = coaching.coaching;
-    if (!c.sessionsIncluded) return "";
-    var pct = Math.min(100, Math.round((c.used / c.sessionsIncluded) * 100));
-    var list = (c.sessions || []).map(function (s) {
+  function sessionListHtml(c) {
+    return (c.sessions || []).map(function (s) {
       var links = [];
       if (s.upcoming && s.meetingUrl) links.push('<a href="' + esc(s.meetingUrl) + '" target="_blank" rel="noopener">Join the meeting</a>');
       if (s.upcoming && s.rescheduleUrl) links.push('<a href="' + esc(s.rescheduleUrl) + '">Reschedule</a>');
@@ -382,6 +378,37 @@ select { width: 100%; border: 1px solid var(--line); border-radius: 4px; padding
       var actions = links.length ? '<span class="session-actions">' + links.join("") + '</span>' : "";
       return '<li><span>' + esc(sessionWhen(s.start)) + actions + '</span><em>' + (s.upcoming ? "Booked" : "Done") + '</em></li>';
     }).join("");
+  }
+
+  function communityCardHtml(c) {
+    var list = sessionListHtml(c);
+    var action = "";
+    if (c.available && coaching.bookUrl) {
+      action = '<div class="row"><a class="btn btn-primary" href="' + esc(coaching.bookUrl) + '">Book your session</a></div>' +
+        '<p style="margin-top:10px;font-size:13px;">This session is paid. After you book, this page opens again with the meeting link.</p>';
+    } else if (c.available) {
+      action = '<p>This session is paid. Booking opens soon. Luke will let you know.</p>';
+    } else if (!c.cancelledOn) {
+      action = '<div class="row"><button class="btn btn-primary" id="session-buy" type="button">Buy a session, $249</button></div>' +
+        '<p style="margin-top:10px;font-size:13px;">The Greenhouse and the live call are included. Pay for a 1-1 here, then book the time.</p>';
+    } else {
+      action = '<p>This membership is not active. Reply to any Greenhouse email if you would like to pick it up again.</p>';
+    }
+    return '<div class="card" id="coaching-card"><div class="kicker">Your sessions</div>' +
+      '<h2>' + (c.available ? "A session is ready to book" : "A 1-1 session is $249") + '</h2>' +
+      '<p style="margin-bottom:10px;">Your $99 month includes the Greenhouse and the live call.</p>' +
+      (list ? '<ul class="session-list">' + list + '</ul>' : "") +
+      (sessionNote ? '<div class="status show ' + (sessionNoteBad ? "bad" : "good") + '">' + esc(sessionNote) + '</div>' : "") +
+      action + '</div>';
+  }
+
+  function coachingCardHtml() {
+    if (!coaching || !coaching.coaching) return "";
+    var c = coaching.coaching;
+    if (c.plan === "community") return communityCardHtml(c);
+    if (!c.sessionsIncluded) return "";
+    var pct = Math.min(100, Math.round((c.used / c.sessionsIncluded) * 100));
+    var list = sessionListHtml(c);
     var heading = c.cadence === "month"
       ? esc(c.used) + " of " + esc(c.sessionsIncluded) + " sessions booked this month"
       : esc(c.used) + " of " + esc(c.sessionsIncluded) + " sessions used";
@@ -424,13 +451,15 @@ select { width: 100%; border: 1px solid var(--line); border-radius: 4px; padding
     var rows = (coaching.members || []).map(function (m) {
       var status = m.cadence === "month"
         ? m.used + " of " + m.sessionsIncluded + " booked this month"
+        : m.cadence === "session"
+        ? (m.purchased || 0) + " paid · " + m.used + " booked"
         : m.used + "/" + m.sessionsIncluded + " used · " + (m.plan === "paid_in_full" ? "all open" : m.unlocked + " open");
       if (m.cancelledOn) status += " · cancelled " + dayLabel(m.cancelledOn);
       else if (m.nextUnlockOn) status += " · next opens " + dayLabel(m.nextUnlockOn);
       return '<div class="coach-row" data-member="' + esc(m.id) + '"><div class="coach-head"><strong>' + esc(m.name) + '</strong><span>' + esc(status) + '</span></div>' +
         (m.overBooked ? '<p class="flag">Booked more sessions than are open for their plan.</p>' : "") +
         '<div class="coach-fields">' +
-        '<div><label>Plan</label><select data-field="plan"><option value="coaching"' + (m.plan === "coaching" ? " selected" : "") + '>Coaching, 2 a month</option><option value="monthly"' + (m.plan === "monthly" ? " selected" : "") + '>Monthly, across the year</option><option value="paid_in_full"' + (m.plan === "paid_in_full" ? " selected" : "") + '>Paid in full</option></select></div>' +
+        '<div><label>Plan</label><select data-field="plan"><option value="coaching"' + (m.plan === "coaching" ? " selected" : "") + '>Coaching, 2 a month</option><option value="community"' + (m.plan === "community" ? " selected" : "") + '>Greenhouse, $99</option><option value="monthly"' + (m.plan === "monthly" ? " selected" : "") + '>Monthly, across the year</option><option value="paid_in_full"' + (m.plan === "paid_in_full" ? " selected" : "") + '>Paid in full</option></select></div>' +
         '<div><label>Started</label><input type="date" data-field="startsOn" value="' + esc(m.startsOn) + '"></div>' +
         '<div><label>Sessions</label><input type="number" min="0" max="24" data-field="sessionsIncluded" value="' + esc(m.sessionsIncluded) + '"></div>' +
         '</div>' +
@@ -438,7 +467,7 @@ select { width: 100%; border: 1px solid var(--line); border-radius: 4px; padding
         '<div class="row"><button class="btn btn-secondary" data-coach-save type="button">Save</button><button class="btn btn-secondary" type="button" data-remove-member="' + esc(m.id) + '" data-remove-name="' + esc(m.name) + '">Remove</button></div></div>';
     }).join("") || '<p>No members yet.</p>';
     return '<div class="card" id="coach-card"><div class="kicker">1-1 coaching</div>' +
-      '<p>People who sign up and pay get two sessions to book each month. Older monthly packages still open across the year, and paid in full opens all of them. Tick cancelled if someone stops paying and they can\'t book more.</p>' +
+      '<p>$500 a month includes two sessions. $99 a month is the Greenhouse and the live call, and a 1-1 on that tier is $249. Older monthly packages still open across the year, and paid in full opens all of them. Tick cancelled if someone stops paying and they can\'t book more.</p>' +
       picker + (coaching.countsUpToDate === false ? '<p class="flag" style="margin-top:10px;">Cal.com did not answer just now, so counts may be behind.</p>' : "") +
       rows + '<div class="status" id="coach-status"></div></div>';
   }
@@ -758,6 +787,7 @@ select { width: 100%; border: 1px solid var(--line); border-radius: 4px; padding
     });
     bindDownload();
     bindSessionActions();
+    bindSessionBuy();
     document.querySelectorAll("[data-peace]").forEach(function (button) {
       button.addEventListener("click", function () {
         api("/greenhouse/peace", { method: "POST", body: { value: Number(button.getAttribute("data-peace")) } }).then(function (data) {
@@ -994,12 +1024,40 @@ select { width: 100%; border: 1px solid var(--line); border-radius: 4px; padding
     return refresh();
   }
 
+  function bindSessionBuy() {
+    var button = document.getElementById("session-buy");
+    if (!button) return;
+    button.addEventListener("click", function () {
+      button.disabled = true;
+      button.textContent = "Opening payment";
+      api("/greenhouse/session/checkout", { method: "POST", body: {} }).then(function (data) {
+        window.location.href = data.url;
+      }).catch(function (error) {
+        button.disabled = false;
+        button.textContent = "Buy a session, $249";
+        sessionNote = error.message;
+        sessionNoteBad = true;
+        render();
+      });
+    });
+  }
+
   if (checkoutId) {
     api("/greenhouse/checkout/complete", { method: "POST", body: { sessionId: checkoutId } }).then(function (data) {
+      history.replaceState({}, "", location.pathname);
+      if (data.purchased) {
+        payNote = "That session is paid. Book the time below.";
+        if (!token) { render(); return; }
+        return api("/greenhouse/me").then(function (me) {
+          user = me.user;
+          return refresh();
+        });
+      }
       if (data.password) payNote = "The welcome email did not send. Your password is " + data.password + ". Change it on this page before you leave.";
+      else if (data.plan === "community" && data.created) payNote = "You're in. A sign-in password is in your email. The Greenhouse and the live call are open. A 1-1 is $249 when you want one.";
+      else if (data.plan === "community") payNote = "Your Greenhouse membership is active. A 1-1 is $249 when you want one.";
       else if (data.created) payNote = "You're in. A sign-in password is in your email, and your two sessions this month are ready to book.";
       else payNote = "Your coaching is active. Your two sessions this month are ready to book.";
-      history.replaceState({}, "", location.pathname);
       return enter(data);
     }).catch(function (error) {
       render();

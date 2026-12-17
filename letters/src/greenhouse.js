@@ -80,6 +80,7 @@ export async function handleGreenhouse(path, method, request, env) {
   if (path === "/greenhouse/coaching/event" && method === "POST") return chooseCoachingEvent(request, env, user);
   if (path === "/greenhouse/coaching/member" && method === "PUT") return saveCoachingPlan(request, env, user);
   if (path === "/greenhouse/coaching/cancel" && method === "POST") return cancelCoachingSession(request, env, user);
+  if (path === "/greenhouse/session/checkout" && method === "POST") return startSessionCheckout(request, env, user);
 
   return json({ error: "Not found" }, 404);
 }
@@ -107,6 +108,9 @@ async function ensureGreenhouse(env) {
       // The column is already there.
     }
   }
+  await env.DB.prepare(
+    "CREATE TABLE IF NOT EXISTS gh_session_purchase (id TEXT PRIMARY KEY, user_id TEXT NOT NULL, created_at TEXT NOT NULL)"
+  ).run();
 
   const facilitator = await env.DB.prepare("SELECT id FROM gh_users WHERE role = 'facilitator' LIMIT 1").first();
   if (!facilitator) {
@@ -473,6 +477,7 @@ async function removeMember(request, env, user) {
     env.DB.prepare("DELETE FROM gh_journal WHERE user_id = ?").bind(id),
     env.DB.prepare("DELETE FROM gh_checkins WHERE user_id = ?").bind(id),
     env.DB.prepare("DELETE FROM gh_coaching WHERE user_id = ?").bind(id),
+    env.DB.prepare("DELETE FROM gh_session_purchase WHERE user_id = ?").bind(id),
     env.DB.prepare("DELETE FROM gh_users WHERE id = ? AND role != 'facilitator'").bind(id)
   ]);
   return json({ ok: true });
@@ -832,13 +837,17 @@ function json(body, status) {
 // one every 3 months: at the start, month 3, month 6 and month 9). Paid in
 // full unlocks them all at once. The coaching plan is the public $500 month:
 // two sessions to book in each calendar month, counted in Pacific time.
+// The community plan is $99 a month: Greenhouse and the live call, with no
+// included 1-1. Each 1-1 is a separate $249 payment, stored as one credit.
 // Once a member is marked as cancelled, nothing new unlocks and they can't
 // book more.
 // ---------------------------------------------------------------------------
 
 var CAL_USERNAME = "lukehaythorpe";
-var COACHING_PLANS = ["monthly", "paid_in_full", "coaching"];
+var COACHING_PLANS = ["monthly", "paid_in_full", "coaching", "community"];
 var COACHING_PRICE_CENTS = 50000;
+var COMMUNITY_PRICE_CENTS = 9900;
+var SESSION_PRICE_CENTS = 24900;
 
 function isoDay(value) {
   const day = String(value || "").slice(0, 10);
@@ -1000,7 +1009,36 @@ function sessionView(row) {
   };
 }
 
-function coachingSummary(member, plan, bookings, today) {
+function communitySummary(plan, bookings, purchases) {
+  const bought = Math.max(0, Number(purchases) || 0);
+  const relevant = (bookings || []).filter((row) => {
+    const when = pacificParts(row.start);
+    return !plan.startsOn || !when || when.day >= plan.startsOn;
+  });
+  const available = Math.max(0, bought - relevant.length);
+  return {
+    plan: "community",
+    cadence: "session",
+    startsOn: plan.startsOn,
+    sessionsIncluded: 0,
+    purchased: bought,
+    sessionPrice: 249,
+    cancelledOn: plan.cancelledOn,
+    unlocked: bought,
+    used: relevant.length,
+    available,
+    remaining: available,
+    nextUnlockOn: null,
+    overBooked: relevant.length > bought,
+    sessions: relevant.filter((row) => {
+      const when = pacificParts(row.start);
+      return row.upcoming || !when;
+    }).map(sessionView)
+  };
+}
+
+function coachingSummary(member, plan, bookings, today, purchases) {
+  if (plan.plan === "community") return communitySummary(plan, bookings, purchases);
   if (plan.plan === "coaching") return monthlyCoachingSummary(plan, bookings);
   const { unlocked, nextUnlockOn } = unlockState(plan, today);
   const used = bookings.length;
@@ -1064,7 +1102,8 @@ async function coachingStatus(env, user) {
 
   if (user.role === "member") {
     const plan = await coachingRow(env, user);
-    const summary = coachingSummary(user, plan, byEmail[user.email.toLowerCase()] || [], today);
+    const purchases = await sessionPurchaseCount(env, user.id);
+    const summary = coachingSummary(user, plan, byEmail[user.email.toLowerCase()] || [], today, purchases);
     return json({
       ok: true,
       ready: !!event && calConnected,
@@ -1082,10 +1121,13 @@ async function coachingStatus(env, user) {
     if (listed.ok) events = (listed.data || []).map((item) => ({ id: item.id, title: item.title || item.slug || "Event", minutes: item.lengthInMinutes || item.length || null }));
   }
   const members = await env.DB.prepare("SELECT id, name, email, created_at FROM gh_users WHERE role = 'member' ORDER BY name").all();
+  const bought = await env.DB.prepare("SELECT user_id, COUNT(*) AS n FROM gh_session_purchase GROUP BY user_id").all();
+  const credits = {};
+  for (const row of bought.results || []) credits[row.user_id] = Number(row.n) || 0;
   const rows = [];
   for (const member of members.results || []) {
     const plan = await coachingRow(env, member);
-    rows.push({ id: member.id, name: member.name, email: member.email, ...coachingSummary(member, plan, byEmail[member.email.toLowerCase()] || [], today) });
+    rows.push({ id: member.id, name: member.name, email: member.email, ...coachingSummary(member, plan, byEmail[member.email.toLowerCase()] || [], today, credits[member.id] || 0) });
   }
   return json({
     ok: true,
@@ -1175,38 +1217,77 @@ async function stripeForm(env, path, params) {
   return { ok: true, data };
 }
 
+function membershipTier(value) {
+  return value === "community" ? "community" : "coaching";
+}
+
+function purposeForTier(tier) {
+  return tier === "community" ? "orangery-community" : "orangery-coaching";
+}
+
+function tierFromPurpose(purpose) {
+  if (purpose === "orangery-community") return "community";
+  if (purpose === "orangery-coaching") return "coaching";
+  return "";
+}
+
+function applyStripePrice(params, env, kind) {
+  const stored = {
+    coaching: env.STRIPE_COACHING_PRICE_ID,
+    community: env.STRIPE_COMMUNITY_PRICE_ID,
+    session: env.STRIPE_SESSION_PRICE_ID
+  };
+  const catalog = {
+    coaching: { amount: COACHING_PRICE_CENTS, name: "Orangery coaching", description: "Two coaching conversations a month, the group, and the Greenhouse.", recurring: true },
+    community: { amount: COMMUNITY_PRICE_CENTS, name: "Orangery Greenhouse", description: "The Greenhouse and the live group call. A 1-1 session is $249.", recurring: true },
+    session: { amount: SESSION_PRICE_CENTS, name: "Orangery 1-1 session", description: "One coaching session for a Greenhouse member.", recurring: false }
+  };
+  params.set("line_items[0][quantity]", "1");
+  const priceId = String(stored[kind] || "").trim();
+  if (/^price_[A-Za-z0-9]+$/.test(priceId)) {
+    params.set("line_items[0][price]", priceId);
+    return;
+  }
+  const item = catalog[kind];
+  params.set("line_items[0][price_data][currency]", "usd");
+  params.set("line_items[0][price_data][unit_amount]", String(item.amount));
+  params.set("line_items[0][price_data][product_data][name]", item.name);
+  params.set("line_items[0][price_data][product_data][description]", item.description);
+  if (item.recurring) params.set("line_items[0][price_data][recurring][interval]", "month");
+}
+
 async function startCoachingCheckout(request, env) {
   const body = await request.json().catch(() => ({}));
   const name = clip(body.name, 80);
   const email = String(body.email || "").trim().toLowerCase();
+  const tier = membershipTier(body.tier);
   if (!name || !validEmail(email)) return json({ error: "Add your name and email." }, 400);
-  const existing = await env.DB.prepare("SELECT role FROM gh_users WHERE email = ?").bind(email).first();
+  const existing = await env.DB.prepare("SELECT id, role FROM gh_users WHERE email = ?").bind(email).first();
   if (existing && existing.role === "facilitator") return json({ error: "Use a different email for coaching." }, 400);
+  if (existing && existing.role === "member") {
+    const row = await env.DB.prepare("SELECT plan, cancelled_on FROM gh_coaching WHERE user_id = ?").bind(existing.id).first();
+    if (row && row.plan && !isoDay(row.cancelled_on)) {
+      return json({ error: "That email already has an active membership. Sign in to the Greenhouse." }, 409);
+    }
+  }
 
   const site = String(env.SITE_URL || "https://orangery.pro").replace(/\/$/, "");
+  const purpose = purposeForTier(tier);
   const params = new URLSearchParams();
   params.set("mode", "subscription");
   params.set("success_url", site + "/greenhouse/?checkout={CHECKOUT_SESSION_ID}");
   params.set("cancel_url", site + "/orangery-pro.html#booking");
   params.set("customer_email", email);
-  params.set("client_reference_id", "coaching-" + email.slice(0, 80));
-  params.set("metadata[purpose]", "orangery-coaching");
+  params.set("client_reference_id", tier + "-" + email.slice(0, 80));
+  params.set("metadata[purpose]", purpose);
+  params.set("metadata[tier]", tier);
   params.set("metadata[name]", name);
   params.set("metadata[email]", email);
-  params.set("subscription_data[metadata][purpose]", "orangery-coaching");
+  params.set("subscription_data[metadata][purpose]", purpose);
+  params.set("subscription_data[metadata][tier]", tier);
   params.set("subscription_data[metadata][name]", name);
   params.set("subscription_data[metadata][email]", email);
-  params.set("line_items[0][quantity]", "1");
-  const priceId = String(env.STRIPE_COACHING_PRICE_ID || "").trim();
-  if (/^price_[A-Za-z0-9]+$/.test(priceId)) {
-    params.set("line_items[0][price]", priceId);
-  } else {
-    params.set("line_items[0][price_data][currency]", "usd");
-    params.set("line_items[0][price_data][unit_amount]", String(COACHING_PRICE_CENTS));
-    params.set("line_items[0][price_data][recurring][interval]", "month");
-    params.set("line_items[0][price_data][product_data][name]", "Orangery coaching");
-    params.set("line_items[0][price_data][product_data][description]", "Two coaching conversations a month, and the Greenhouse community.");
-  }
+  applyStripePrice(params, env, tier);
 
   const created = await stripeForm(env, "/v1/checkout/sessions", params);
   if (!created.ok) return json({ error: created.error }, created.status === 503 ? 503 : 502);
@@ -1220,25 +1301,33 @@ async function completeCoachingCheckout(request, env) {
   const found = await stripeForm(env, "/v1/checkout/sessions/" + encodeURIComponent(sessionId));
   if (!found.ok) return json({ error: "That payment could not be confirmed." }, found.status === 503 ? 503 : 400);
   const session = found.data;
-  if (!session.metadata || session.metadata.purpose !== "orangery-coaching") {
-    return json({ error: "That payment is not for coaching." }, 400);
+  const purpose = session.metadata && session.metadata.purpose;
+  if (purpose !== "orangery-coaching" && purpose !== "orangery-community" && purpose !== "orangery-session") {
+    return json({ error: "That payment is not for Orangery." }, 400);
   }
   if (session.status !== "complete" || (session.payment_status !== "paid" && session.payment_status !== "no_payment_required")) {
     return json({ error: "Payment is not complete yet." }, 402);
   }
+  if (purpose === "orangery-session") {
+    const recorded = await recordSessionPurchase(env, session);
+    if (!recorded.ok) return json({ error: recorded.error }, recorded.status || 400);
+    return json({ ok: true, purchased: true });
+  }
   const opened = await openCoachingMembership(env, {
+    tier: tierFromPurpose(purpose),
     name: session.metadata.name || "",
     email: session.metadata.email || session.customer_details && session.customer_details.email || session.customer_email || "",
     customerId: typeof session.customer === "string" ? session.customer : "",
     subscriptionId: typeof session.subscription === "string" ? session.subscription : ""
   });
   if (!opened.ok) return json({ error: opened.error }, opened.status || 400);
-  const payload = { ok: true, token: opened.token, user: publicUser(opened.user), emailed: opened.emailed, created: opened.created };
+  const payload = { ok: true, token: opened.token, user: publicUser(opened.user), emailed: opened.emailed, created: opened.created, plan: opened.plan };
   if (opened.created && !opened.emailed) payload.password = opened.password;
   return json(payload);
 }
 
 async function openCoachingMembership(env, details) {
+  const tier = membershipTier(details.tier);
   const email = String(details.email || "").trim().toLowerCase();
   const name = clip(details.name, 80) || email.split("@")[0];
   if (!validEmail(email)) return { ok: false, status: 400, error: "The payment did not include an email." };
@@ -1263,7 +1352,7 @@ async function openCoachingMembership(env, details) {
     }
     if (created) {
       try {
-        const sent = await emailCoachingWelcome(env, { name, email }, password);
+        const sent = await emailCoachingWelcome(env, { name, email, tier }, password);
         emailed = !!sent.ok;
       } catch (error) {
         emailed = false;
@@ -1280,26 +1369,30 @@ async function openCoachingMembership(env, details) {
   const current = await env.DB.prepare("SELECT starts_on FROM gh_coaching WHERE user_id = ?").bind(user.id).first();
   const startsOn = (current && isoDay(current.starts_on)) || today;
   const now = new Date().toISOString();
+  const included = tier === "community" ? 0 : 2;
   await env.DB.prepare(
-    "INSERT INTO gh_coaching (user_id, plan, starts_on, sessions_included, cancelled_on, updated_at, stripe_customer_id, stripe_subscription_id) VALUES (?, 'coaching', ?, 2, NULL, ?, ?, ?) " +
-    "ON CONFLICT(user_id) DO UPDATE SET plan = 'coaching', sessions_included = 2, cancelled_on = NULL, updated_at = excluded.updated_at, " +
+    "INSERT INTO gh_coaching (user_id, plan, starts_on, sessions_included, cancelled_on, updated_at, stripe_customer_id, stripe_subscription_id) VALUES (?, ?, ?, ?, NULL, ?, ?, ?) " +
+    "ON CONFLICT(user_id) DO UPDATE SET plan = excluded.plan, sessions_included = excluded.sessions_included, cancelled_on = NULL, updated_at = excluded.updated_at, " +
     "stripe_customer_id = COALESCE(excluded.stripe_customer_id, gh_coaching.stripe_customer_id), " +
     "stripe_subscription_id = COALESCE(excluded.stripe_subscription_id, gh_coaching.stripe_subscription_id)"
-  ).bind(user.id, startsOn, now, details.customerId || null, details.subscriptionId || null).run();
+  ).bind(user.id, tier, startsOn, included, now, details.customerId || null, details.subscriptionId || null).run();
 
   if (created) {
-    try { await emailLukeSignup(env, { name, email }, emailed); } catch (error) { /* Luke's notice is optional. */ }
+    try { await emailLukeSignup(env, { name, email, tier }, emailed); } catch (error) { /* Luke's notice is optional. */ }
   }
-  return { ok: true, user, token, created, emailed, password };
+  return { ok: true, user, token, created, emailed, password, plan: tier };
 }
 
 async function emailCoachingWelcome(env, person, password) {
   if (!env.RESEND_API_KEY) return { ok: false, error: "Email is not set up on this worker yet." };
   const first = String(person.name || "").split(" ")[0] || "there";
+  const community = person.tier === "community";
   const text = [
     "Hi " + first + ",",
     "",
-    "You're signed up for Orangery coaching: $500 a month, two conversations, and the Greenhouse.",
+    community
+      ? "You're signed up for the Orangery Greenhouse: $99 a month. That includes the Greenhouse and the live group call. A 1-1 session is $249, and you pay for it from the Greenhouse before you book."
+      : "You're signed up for Orangery coaching: $500 a month, two conversations, the group, and the Greenhouse.",
     "",
     "Your Greenhouse is here:",
     "https://orangery.pro/greenhouse/",
@@ -1307,22 +1400,82 @@ async function emailCoachingWelcome(env, person, password) {
     "Email: " + person.email,
     "Password: " + password,
     "",
-    "From that page you can book your two sessions this month. Change this password after you sign in.",
+    community
+      ? "Change this password after you sign in."
+      : "From that page you can book your two sessions this month. Change this password after you sign in.",
     "",
     "Luke"
   ].join("\n");
-  return sendPlainEmail(env, person.email, "Your Orangery coaching and Greenhouse", text);
+  const subject = community ? "Your Orangery Greenhouse" : "Your Orangery coaching and Greenhouse";
+  return sendPlainEmail(env, person.email, subject, text);
 }
 
 async function emailLukeSignup(env, person, welcomeSent) {
   const to = env.REPLY_TO || "";
   if (!to) return;
+  const community = person.tier === "community";
   const text = [
-    person.name + " (" + person.email + ") paid for Orangery coaching at $500 a month.",
-    "They have a Greenhouse sign-in and two sessions to book each month.",
+    person.name + " (" + person.email + ") paid for " + (community ? "the Greenhouse at $99 a month." : "Orangery coaching at $500 a month."),
+    community
+      ? "They have a Greenhouse sign-in. A 1-1 session is $249 when they buy one."
+      : "They have a Greenhouse sign-in and two sessions to book each month.",
     welcomeSent ? "The welcome email went out." : "The welcome email did not send. They may need a new password if they did not stay signed in."
   ].join("\n");
-  await sendPlainEmail(env, to, "New coaching signup", text);
+  await sendPlainEmail(env, to, community ? "New Greenhouse signup" : "New coaching signup", text);
+}
+
+async function sessionPurchaseCount(env, userId) {
+  const row = await env.DB.prepare("SELECT COUNT(*) AS n FROM gh_session_purchase WHERE user_id = ?").bind(userId).first();
+  return Number(row && row.n) || 0;
+}
+
+async function recordSessionPurchase(env, session) {
+  const metadata = session.metadata || {};
+  const userId = String(metadata.userId || "").trim();
+  const sessionId = String(session.id || "");
+  if (!/^cs_[A-Za-z0-9_]+$/.test(sessionId)) return { ok: false, status: 400, error: "That payment could not be opened." };
+  if (!userId) return { ok: false, status: 400, error: "That payment is missing the member." };
+  const member = await env.DB.prepare("SELECT id FROM gh_users WHERE id = ? AND role = 'member'").bind(userId).first();
+  if (!member) return { ok: false, status: 404, error: "That member is not in the Greenhouse." };
+  const inserted = await env.DB.prepare(
+    "INSERT OR IGNORE INTO gh_session_purchase (id, user_id, created_at) VALUES (?, ?, ?)"
+  ).bind(sessionId, userId, new Date().toISOString()).run();
+  if (inserted.meta && inserted.meta.changes) {
+    try {
+      await emailLukeSession(env, metadata);
+    } catch (error) { /* Luke's notice is optional. */ }
+  }
+  return { ok: true };
+}
+
+async function emailLukeSession(env, metadata) {
+  const to = env.REPLY_TO || "";
+  if (!to) return;
+  const name = metadata.name || "A member";
+  const email = metadata.email || "";
+  await sendPlainEmail(env, to, "1-1 session paid", name + (email ? " (" + email + ")" : "") + " paid $249 for a 1-1 session. They can book it from the Greenhouse.");
+}
+
+async function startSessionCheckout(request, env, user) {
+  if (user.role !== "member") return json({ error: "Only a member can buy a session." }, 403);
+  const plan = await coachingRow(env, user);
+  if (plan.plan !== "community") return json({ error: "A 1-1 at $249 is for the Greenhouse tier. Coaching already includes two sessions a month." }, 400);
+  if (plan.cancelledOn) return json({ error: "This membership is not active." }, 400);
+  const site = String(env.SITE_URL || "https://orangery.pro").replace(/\/$/, "");
+  const params = new URLSearchParams();
+  params.set("mode", "payment");
+  params.set("success_url", site + "/greenhouse/?session={CHECKOUT_SESSION_ID}");
+  params.set("cancel_url", site + "/greenhouse/");
+  params.set("customer_email", user.email);
+  params.set("client_reference_id", "session-" + user.id);
+  params.set("metadata[purpose]", "orangery-session");
+  params.set("metadata[userId]", user.id);
+  params.set("metadata[name]", user.name);
+  params.set("metadata[email]", user.email);
+  applyStripePrice(params, env, "session");
+  const created = await stripeForm(env, "/v1/checkout/sessions", params);
+  if (!created.ok) return json({ error: created.error }, created.status === 503 ? 503 : 502);
+  return json({ ok: true, url: created.data.url });
 }
 
 async function sendPlainEmail(env, to, subject, text) {
@@ -1359,20 +1512,25 @@ async function coachingStripeWebhook(request, env) {
   const object = event.data && event.data.object;
   if (!object) return json({ received: true });
 
-  if (event.type === "checkout.session.completed" && object.metadata && object.metadata.purpose === "orangery-coaching") {
-    if (object.status === "complete" && (object.payment_status === "paid" || object.payment_status === "no_payment_required")) {
+  if (event.type === "checkout.session.completed" && object.metadata) {
+    const purpose = object.metadata.purpose;
+    const paid = object.status === "complete" && (object.payment_status === "paid" || object.payment_status === "no_payment_required");
+    if (paid && (purpose === "orangery-coaching" || purpose === "orangery-community")) {
       await openCoachingMembership(env, {
+        tier: tierFromPurpose(purpose),
         name: object.metadata.name || "",
         email: object.metadata.email || object.customer_email || "",
         customerId: typeof object.customer === "string" ? object.customer : "",
         subscriptionId: typeof object.subscription === "string" ? object.subscription : ""
       });
     }
+    if (paid && purpose === "orangery-session") await recordSessionPurchase(env, object);
   }
 
   const ended = event.type === "customer.subscription.deleted" ||
     (event.type === "customer.subscription.updated" && (object.status === "canceled" || object.status === "unpaid"));
-  if (ended && object.metadata && object.metadata.purpose === "orangery-coaching" && object.id) {
+  const subscriptionPurpose = object.metadata && object.metadata.purpose;
+  if (ended && (subscriptionPurpose === "orangery-coaching" || subscriptionPurpose === "orangery-community") && object.id) {
     const today = pacificParts(new Date()).day;
     await env.DB.prepare(
       "UPDATE gh_coaching SET cancelled_on = ?, updated_at = ? WHERE stripe_subscription_id = ? AND (cancelled_on IS NULL OR cancelled_on = '')"

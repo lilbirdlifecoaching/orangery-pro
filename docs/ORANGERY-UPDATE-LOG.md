@@ -20,6 +20,10 @@ Log every change that touches pricing, booking, the worker, the database, Greenh
 
 ## 2026-12-17 (Cursor)
 
+- `built in repo` **Two public tiers.** $500 a month is the group plus two coaching sessions, the Greenhouse, and the live call. $99 a month is the Greenhouse and the live call. On the $99 tier a 1-1 is $249, paid inside the Greenhouse, then booked. The circle pages point at those same two tiers. Worker checkout accepts `tier: community`. A paid session is one row in `gh_session_purchase`. Live prices on Orangery Solutions LLC: Greenhouse `price_1UnkmKDgGcnQf1KlqeSwwioC` (product `prod_VpPb0dE8tpKgwb`), 1-1 `price_1UnkmODgGcnQf1Kl4NXVdLNa` (product `prod_VpPbmGZ2H9vHi7`).
+
+## 2026-12-17 (Cursor)
+
 - `deployed` **Support circle copy now describes the group in Luke’s words.** The form, the homepage badge, and https://orangery.pro/circle/about/ say the group is for current leadership problems, with no agenda except your highest good, and that Luke works with you in your own sessions and in the group. The Google line names Project Oxygen, which is the study that ranked coaching first. No fee or meeting rhythm is stated. The LinkedIn card headline is now “A leader worth following.”
 
 ## 2026-12-17 (Cursor)

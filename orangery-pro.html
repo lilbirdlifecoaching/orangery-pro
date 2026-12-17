@@ -767,6 +767,14 @@ nav {
   margin-top: 34px;
 }
 
+.booking-card + .booking-card {
+  margin-top: 16px;
+}
+
+.booking-card-single {
+  grid-template-columns: minmax(0, 720px);
+}
+
 .booking-card {
   background: var(--white);
   border: 1px solid var(--stone-deep);
@@ -1758,6 +1766,7 @@ footer {
         <div class="hero-pills">
           <span class="pill">IC -> manager</span>
           <span class="pill">$500 / month</span>
+          <span class="pill">$99 Greenhouse</span>
           <span class="pill">GiANT tools</span>
           <span class="pill">5 Voices</span>
           <span class="pill">Communication</span>
@@ -1842,8 +1851,8 @@ footer {
   <section class="dark-section" id="offer">
     <div class="section-inner">
       <span class="eyebrow">The coaching offer</span>
-      <h2 class="section-headline">One clear offer for leaders who want to grow <em>without making it complicated.</em></h2>
-      <p class="section-sub">One offer. $500 a month. Two coaching conversations, and the Greenhouse community around them, including the live group calls. Sign up and pay when you are ready, or start with a chemistry call.</p>
+      <h2 class="section-headline">Two ways in, for leaders who want to grow <em>without making it complicated.</em></h2>
+      <p class="section-sub">$500 a month is the group and two coaching conversations, with the Greenhouse and the live calls. $99 a month is the Greenhouse and the live call. On that tier, a 1-1 is $249. The chemistry call is free if you want to talk first.</p>
 
       <div class="offer-shell">
         <article class="offer-card offer-card-main fade-up">
@@ -1885,7 +1894,7 @@ footer {
             <a class="btn-primary" href="#booking">Sign up and pay -></a>
             <a class="btn-secondary" href="https://cal.com/lukehaythorpe/30min">Book a chemistry call</a>
           </div>
-          <p class="offer-note">Already sure? Sign up and pay $500 a month. You land in the Greenhouse, where you book two sessions each month. The chemistry call is free if you want to talk first. <a href="greenhouse/">Member sign-in</a> is for people already coaching.</p>
+          <p class="offer-note">$500 a month lands you in the Greenhouse with two sessions to book each month. <a href="#greenhouse-tier">$99 a month</a> is the Greenhouse and the live call, and a 1-1 is $249 when you want one. The chemistry call is free. <a href="greenhouse/">Member sign-in</a> is for people already in.</p>
         </article>
 
         <aside class="offer-card offer-card-side fade-up">
@@ -2127,8 +2136,8 @@ footer {
   <section class="booking-section" id="booking">
     <div class="section-inner">
       <span class="eyebrow">Sign up</span>
-      <h2 class="section-headline">Coaching is <em>$500 a month.</em> Sign up when you are ready.</h2>
-      <p class="section-sub">Two coaching conversations a month, and the Greenhouse community. Pay here and your Greenhouse opens, with the sessions you can book. The chemistry call is free if you want to talk first.</p>
+      <h2 class="section-headline">Sign up <em>when you are ready.</em></h2>
+      <p class="section-sub">$500 a month is the group and two sessions with Luke. $99 a month is the Greenhouse and the live call. A 1-1 on that tier is $249. The chemistry call is free if you want to talk first.</p>
 
       <div class="booking-shell">
         <div class="booking-card fade-up">
@@ -2162,8 +2171,28 @@ footer {
             <div class="booking-actions">
               <a class="btn-primary" href="https://cal.com/lukehaythorpe/30min">Book a chemistry call -></a>
             </div>
-            <p class="booking-note">Already coaching? <a href="greenhouse/">Sign in to the Greenhouse</a>.</p>
+            <p class="booking-note">Already in? <a href="greenhouse/">Sign in to the Greenhouse</a>.</p>
           </aside>
+        </div>
+
+        <div class="booking-card booking-card-single fade-up" id="greenhouse-tier">
+          <div>
+            <h3>$99 <em>a month</em></h3>
+            <p>The Greenhouse and the live group call. A 1-1 session is $249, paid from the Greenhouse when you want one. This tier does not include the two monthly sessions.</p>
+            <div class="booking-meta">
+              <span class="booking-pill">$99 / month</span>
+              <span class="booking-pill">Greenhouse and live call</span>
+              <span class="booking-pill">1-1 sessions $249</span>
+            </div>
+            <form id="community-signup" class="booking-pay">
+              <label for="community-name">Name</label>
+              <input id="community-name" name="name" autocomplete="name" required>
+              <label for="community-email">Email</label>
+              <input id="community-email" name="email" type="email" autocomplete="email" required>
+              <button class="btn-primary" type="submit">Sign up and pay -></button>
+              <p class="booking-note" id="community-status"></p>
+            </form>
+          </div>
         </div>
       </div>
     </div>
@@ -2239,13 +2268,13 @@ footer {
     <div class="section-inner">
       <span class="eyebrow">How it works</span>
       <h2 class="section-headline">A straightforward coaching rhythm that helps you <em>lead differently in real life.</em></h2>
-      <p class="section-sub">Sign up and pay when you are ready. Coaching is $500 a month: two conversations, and the Greenhouse. A chemistry call is there if you want to talk first.</p>
+      <p class="section-sub">Sign up and pay when you are ready. $500 a month is the group and two sessions. $99 a month is the Greenhouse and the live call. A chemistry call is there if you want to talk first.</p>
 
       <div class="process-grid">
         <article class="process-card fade-up">
           <span class="process-step">01</span>
           <h3>Sign up and pay</h3>
-          <p>$500 a month. Your Greenhouse opens with two sessions to book each month.</p>
+          <p>$500 a month opens the Greenhouse with two sessions to book each month. $99 a month opens the Greenhouse and the live call. A 1-1 on that tier is $249.</p>
         </article>
         <article class="process-card fade-up">
           <span class="process-step">02</span>
@@ -2275,7 +2304,11 @@ footer {
       <div class="faq-shell">
         <details class="faq-item fade-up">
           <summary>How do I sign up and pay?</summary>
-          <p>Enter your name and email under Sign up, then pay $500 a month. After payment, your Leader Greenhouse opens. From there you book two coaching sessions each month. The chemistry call is free if you want to talk before you pay. People already coaching sign in to the Greenhouse.</p>
+          <p>Enter your name and email under Sign up. $500 a month opens the Greenhouse with two sessions to book each month. $99 a month opens the Greenhouse and the live call, and a 1-1 on that tier is $249, paid inside the Greenhouse. The chemistry call is free if you want to talk before you pay. People already in sign in to the Greenhouse.</p>
+        </details>
+        <details class="faq-item fade-up">
+          <summary>What is the $99 tier?</summary>
+          <p>The Greenhouse and the live group call. It does not include the two monthly coaching sessions. When you want a 1-1, you pay $249 from the Greenhouse and then book the time.</p>
         </details>
         <details class="faq-item fade-up">
           <summary>Is this for brand new managers only?</summary>
@@ -2345,7 +2378,7 @@ footer {
         <div>
           <span class="eyebrow" style="color: var(--rust);">Ready when you are</span>
           <h2>You do not need to figure out people leadership <em>by yourself.</em></h2>
-          <p>Coaching is $500 a month: two conversations, and the Greenhouse. Sign up and pay, or start with a chemistry call.</p>
+          <p>$500 a month is the group and two sessions. $99 a month is the Greenhouse and the live call, with a 1-1 at $249. Sign up and pay, or start with a chemistry call.</p>
         </div>
         <div class="cta-actions">
           <a class="btn-primary" href="#booking">Sign up and pay -></a>
@@ -2392,7 +2425,7 @@ footer {
     <button class="circle-close" id="circle-close" type="button" aria-label="Close">×</button>
     <p class="circle-kicker">For leaders</p>
     <h2 id="circle-title">A leader worth <em>following.</em></h2>
-    <p class="circle-lede">A group for the real problems of leadership. No agenda except your highest good. Leave your name, and Luke will write back.</p>
+    <p class="circle-lede">This is the coaching group. $500 a month includes it and two sessions with Luke. $99 a month is the Greenhouse and the live call. A 1-1 on that tier is $249. No agenda except your highest good.</p>
     <form id="circle-form">
       <label class="circle-hp" aria-hidden="true">Leave this empty<input type="text" name="website" tabindex="-1" autocomplete="off"></label>
       <label for="circle-name">Name</label>
@@ -2402,6 +2435,7 @@ footer {
       <label for="circle-note">Anything you want him to know</label>
       <textarea id="circle-note" name="note" maxlength="800"></textarea>
       <button class="btn-primary" type="submit">I'm interested</button>
+      <a class="circle-secondary" href="#booking">Sign up and pay</a>
       <a class="circle-secondary" href="https://cal.com/lukehaythorpe/30min">Book a chemistry call</a>
       <a class="circle-more" href="circle/about/">Read what the circle is</a>
       <p class="circle-status" id="circle-status" role="status"></p>
@@ -2477,12 +2511,13 @@ if (circleOpen && circleLayer) {
   });
 }
 
-const payForm = document.getElementById("coaching-signup");
-if (payForm) {
-  payForm.addEventListener("submit", (event) => {
+function bindPayForm(formId, statusId, nameId, emailId, tier) {
+  const form = document.getElementById(formId);
+  if (!form) return;
+  form.addEventListener("submit", (event) => {
     event.preventDefault();
-    const status = document.getElementById("pay-status");
-    const button = payForm.querySelector("button");
+    const status = document.getElementById(statusId);
+    const button = form.querySelector("button");
     const endpoint = document.querySelector('meta[name="orangery-letters-url"]').content.replace(/\/$/, "");
     button.disabled = true;
     status.textContent = "Opening secure payment…";
@@ -2490,8 +2525,9 @@ if (payForm) {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        name: document.getElementById("pay-name").value,
-        email: document.getElementById("pay-email").value
+        name: document.getElementById(nameId).value,
+        email: document.getElementById(emailId).value,
+        tier
       })
     }).then((res) => res.json().catch(() => ({})).then((data) => {
       if (!res.ok || !data.url) throw new Error(data.error || "Payment could not start.");
@@ -2502,6 +2538,8 @@ if (payForm) {
     });
   });
 }
+bindPayForm("coaching-signup", "pay-status", "pay-name", "pay-email", "coaching");
+bindPayForm("community-signup", "community-status", "community-name", "community-email", "community");
 
 </script>
 </body>
