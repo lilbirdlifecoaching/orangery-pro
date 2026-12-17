@@ -39,6 +39,12 @@ p { margin: 0 0 10px; }
 ul { margin: 0; padding-left: 18px; }
 li { margin: 0 0 8px; }
 .quiet { color: var(--muted); }
+.options { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 8px 0 14px; }
+.options article { border: 1px solid var(--line); border-radius: 12px; padding: 16px 16px 8px; background: #faf9f6; }
+.options .price { margin: 0 0 4px; font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--orange); }
+.options h3 { margin: 0 0 8px; font-family: var(--display); font-weight: 500; font-size: 26px; letter-spacing: -0.02em; }
+.options ul { padding-left: 16px; }
+.options li { margin: 0 0 6px; }
 .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 28px; }
 .actions a { display: inline-flex; align-items: center; justify-content: center; border-radius: 4px; padding: 14px 16px; font-weight: 600; text-decoration: none; }
 .primary { background: var(--orange); color: #fff; }
@@ -48,6 +54,7 @@ li { margin: 0 0 8px; }
 @media (max-width: 560px) {
   .sheet { padding: 28px 20px 22px; }
   .actions a { width: 100%; }
+  .options { grid-template-columns: 1fr; }
 }
 .print-only { display: none; }
 @media print {
@@ -58,8 +65,10 @@ li { margin: 0 0 8px; }
   .sheet::before { left: 0; right: 0; }
   .actions, .pdf-note { display: none; }
   .print-only { display: block; margin-top: 22px; color: #5c6570; font-size: 12px; }
-  h1 { font-size: 40px; }
-  h2 { margin-top: 18px; }
+  h1 { font-size: 36px; }
+  h2 { margin-top: 16px; }
+  .options { grid-template-columns: 1fr 1fr; gap: 10px; }
+  .options h3 { font-size: 22px; }
 }
 </style>
 </head>
@@ -73,20 +82,33 @@ li { margin: 0 0 8px; }
     <p class="quiet">A group with no agenda except your highest good.</p>
 
     <h2>What it is</h2>
-    <p>You bring the problems you are in right now. $500 a month is this group plus two coaching sessions with Luke. $99 a month is the Greenhouse and the live call. A 1-1 on that tier is $249.</p>
-    <p>Google's Project Oxygen found that the strongest trait of a good manager is coaching. The people you lead want a leader they know is for them. This group is for becoming that leader.</p>
+    <p>You bring the problems you are in right now. Google's Project Oxygen found that the strongest trait of a good manager is coaching. The people you lead want a leader they know is for them. This group is for becoming that leader.</p>
+
+    <h2>What it includes</h2>
+    <div class="options">
+      <article>
+        <p class="price">$500 a month</p>
+        <h3>The group</h3>
+        <ul>
+          <li>Two coaching sessions with Luke</li>
+          <li>The Greenhouse</li>
+          <li>The live call</li>
+        </ul>
+      </article>
+      <article>
+        <p class="price">$99 a month</p>
+        <h3>The Greenhouse</h3>
+        <ul>
+          <li>The Greenhouse</li>
+          <li>The live call</li>
+          <li>A 1-1 is $249 when you want one</li>
+        </ul>
+      </article>
+    </div>
+    <p>Both are for the current problem you bring. No agenda except your highest good. A chemistry call first is 30 minutes.</p>
 
     <h2>Who it is for</h2>
     <p>Leaders who are in the job and want to get better at it while they are doing it. Bring what is current. The other people in the group are dealing with the same kind of problems.</p>
-
-    <h2>What it includes</h2>
-    <ul>
-      <li>$500 a month: the group, two coaching sessions with Luke, the Greenhouse, and the live call.</li>
-      <li>$99 a month: the Greenhouse and the live call. A 1-1 is $249.</li>
-      <li>Work on your real, current problems.</li>
-      <li>No agenda except your highest good.</li>
-      <li>A free chemistry call first. It is 30 minutes.</li>
-    </ul>
 
     <h2>What it is not</h2>
     <p>Not a workshop and not a toolkit. There is no curriculum to get through. The work is the problem you bring.</p>

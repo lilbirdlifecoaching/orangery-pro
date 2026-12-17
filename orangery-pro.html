@@ -1584,7 +1584,7 @@ footer {
 
 .circle-dialog {
   position: relative;
-  width: min(460px, 100%);
+  width: min(640px, 100%);
   padding: 32px 28px 26px;
   border-radius: 18px;
   background: #fff;
@@ -1627,6 +1627,36 @@ footer {
 .circle-lede {
   color: #5c6570;
   margin-bottom: 18px;
+}
+
+.circle-options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.circle-options article {
+  border: 1px solid #e6e8eb;
+  border-radius: 12px;
+  padding: 12px 12px 4px;
+  background: #faf9f6;
+}
+
+.circle-options h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.circle-options ul {
+  margin: 0;
+  padding-left: 16px;
+}
+
+.circle-options li {
+  margin: 0 0 6px;
+  font-size: 13px;
 }
 
 .circle-close {
@@ -1727,6 +1757,10 @@ footer {
     left: 14px;
     right: 14px;
     bottom: 14px;
+  }
+
+  .circle-options {
+    grid-template-columns: 1fr;
   }
 }
 </style>
@@ -2425,7 +2459,25 @@ footer {
     <button class="circle-close" id="circle-close" type="button" aria-label="Close">×</button>
     <p class="circle-kicker">For leaders</p>
     <h2 id="circle-title">A leader worth <em>following.</em></h2>
-    <p class="circle-lede">Two ways in. The group, with your own sessions with Luke. Or the Greenhouse and the live call, and a 1-1 when you want one. No agenda except your highest good. Leave your name, and Luke will write back.</p>
+    <div class="circle-options">
+      <article>
+        <h3>The group</h3>
+        <ul>
+          <li>Your own sessions with Luke</li>
+          <li>The Greenhouse</li>
+          <li>The live call</li>
+        </ul>
+      </article>
+      <article>
+        <h3>The Greenhouse</h3>
+        <ul>
+          <li>The Greenhouse</li>
+          <li>The live call</li>
+          <li>A 1-1 when you want one</li>
+        </ul>
+      </article>
+    </div>
+    <p class="circle-lede">No agenda except your highest good. Leave your name, and Luke will write back.</p>
     <form id="circle-form">
       <label class="circle-hp" aria-hidden="true">Leave this empty<input type="text" name="website" tabindex="-1" autocomplete="off"></label>
       <label for="circle-name">Name</label>
