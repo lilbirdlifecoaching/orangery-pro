@@ -38,8 +38,12 @@ h1 em { font-style: italic; color: var(--orange); }
 label { display: block; margin: 12px 0 6px; font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
 input, textarea { width: 100%; border: 1px solid var(--line); border-radius: 8px; padding: 12px 13px; font: inherit; color: var(--char); background: #fff; }
 textarea { min-height: 88px; resize: vertical; }
-button { width: 100%; margin-top: 16px; border: 0; border-radius: 4px; padding: 14px 16px; background: var(--orange); color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.actions { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+button, .secondary { width: 100%; border-radius: 4px; padding: 14px 16px; font: inherit; font-weight: 600; text-align: center; text-decoration: none; }
+button { border: 0; background: var(--orange); color: #fff; cursor: pointer; }
 button:disabled { opacity: 0.6; cursor: wait; }
+.secondary { display: block; box-sizing: border-box; border: 1px solid var(--line); background: #fff; color: var(--char); }
+.more { display: block; margin-top: 14px; text-align: center; color: var(--char); font-size: 14px; }
 .status { min-height: 1.3em; margin: 12px 0 0; color: var(--muted); }
 .hp { position: absolute; left: -9999px; }
 </style>
@@ -59,7 +63,11 @@ button:disabled { opacity: 0.6; cursor: wait; }
       <input id="circle-email" name="email" type="email" autocomplete="email" required>
       <label for="circle-note">Anything you want him to know</label>
       <textarea id="circle-note" name="note" maxlength="800"></textarea>
-      <button type="submit">I'm interested</button>
+      <div class="actions">
+        <button type="submit">I'm interested</button>
+        <a class="secondary" href="https://cal.com/lukehaythorpe/30min">Book a chemistry call</a>
+      </div>
+      <a class="more" href="about/">Read what the circle is</a>
       <p class="status" id="circle-status" role="status"></p>
     </form>
   </div>
@@ -69,7 +77,7 @@ document.getElementById("circle-form").addEventListener("submit", (event) => {
   event.preventDefault();
   const form = event.currentTarget;
   const status = document.getElementById("circle-status");
-  const button = form.querySelector("button");
+  const button = form.querySelector("button[type=submit]");
   const data = new FormData(form);
   button.disabled = true;
   status.textContent = "Sending…";

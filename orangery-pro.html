@@ -1675,6 +1675,33 @@ footer {
   cursor: wait;
 }
 
+.circle-secondary,
+.circle-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  margin-top: 8px;
+  border-radius: 4px;
+  padding: 12px 14px;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.circle-secondary {
+  border: 1px solid #e6e8eb;
+  background: #fff;
+  color: #121417;
+}
+
+.circle-more {
+  margin-top: 12px;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 500;
+  color: #121417;
+}
+
 .circle-status {
   min-height: 1.2em;
   margin-top: 10px;
@@ -2375,6 +2402,8 @@ footer {
       <label for="circle-note">Anything you want him to know</label>
       <textarea id="circle-note" name="note" maxlength="800"></textarea>
       <button class="btn-primary" type="submit">I'm interested</button>
+      <a class="circle-secondary" href="https://cal.com/lukehaythorpe/30min">Book a chemistry call</a>
+      <a class="circle-more" href="circle/about/">Read what the circle is</a>
       <p class="circle-status" id="circle-status" role="status"></p>
     </form>
   </div>
@@ -2422,7 +2451,7 @@ if (circleOpen && circleLayer) {
   circleForm.addEventListener("submit", (event) => {
     event.preventDefault();
     const status = document.getElementById("circle-status");
-    const button = circleForm.querySelector("button");
+    const button = circleForm.querySelector("button[type=submit]");
     const endpoint = document.querySelector('meta[name="orangery-letters-url"]').content.replace(/\/$/, "");
     button.disabled = true;
     status.textContent = "Sending…";
