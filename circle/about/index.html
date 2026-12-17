@@ -43,9 +43,23 @@ li { margin: 0 0 8px; }
 .actions a { display: inline-flex; align-items: center; justify-content: center; border-radius: 4px; padding: 14px 16px; font-weight: 600; text-decoration: none; }
 .primary { background: var(--orange); color: #fff; }
 .secondary { background: #fff; color: var(--char); border: 1px solid var(--line); }
+.pdf-note { margin: 18px 0 0; font-size: 14px; }
+.pdf-note a { color: var(--char); }
 @media (max-width: 560px) {
   .sheet { padding: 28px 20px 22px; }
   .actions a { width: 100%; }
+}
+.print-only { display: none; }
+@media print {
+  @page { size: letter; margin: 0.6in; }
+  body { background: #fff; }
+  .page { max-width: none; padding: 0; }
+  .sheet { box-shadow: none; border-radius: 0; padding: 0; }
+  .sheet::before { left: 0; right: 0; }
+  .actions, .pdf-note { display: none; }
+  .print-only { display: block; margin-top: 22px; color: #5c6570; font-size: 12px; }
+  h1 { font-size: 40px; }
+  h2 { margin-top: 18px; }
 }
 </style>
 </head>
@@ -84,8 +98,11 @@ li { margin: 0 0 8px; }
       <a class="primary" href="../../orangery-pro.html#booking">Sign up, $500 a month</a>
       <a class="secondary" href="../../orangery-pro.html#greenhouse-tier">Greenhouse, $99 a month</a>
       <a class="secondary" href="https://cal.com/lukehaythorpe/30min">Book a chemistry call</a>
+      <a class="secondary" href="../a-leader-worth-following.pdf">Download the one-pager</a>
       <a class="secondary" href="../">Leave your name</a>
     </div>
+    <p class="pdf-note">The same page as a PDF: <a href="../a-leader-worth-following.pdf">orangery.pro/circle/a-leader-worth-following.pdf</a></p>
+    <p class="print-only">orangery.pro/circle/a-leader-worth-following.pdf</p>
   </article>
 </main>
 </body>

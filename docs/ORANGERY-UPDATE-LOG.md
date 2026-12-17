@@ -20,6 +20,10 @@ Log every change that touches pricing, booking, the worker, the database, Greenh
 
 ## 2026-12-17 (Cursor)
 
+- `built in repo` **The interest form no longer shows prices or sign-up.** https://orangery.pro/circle/ and the homepage badge offer I’m interested and a chemistry call, and name the two ways in without a fee. Prices stay on https://orangery.pro/circle/about/ and on https://orangery.pro/circle/a-leader-worth-following.pdf.
+
+## 2026-12-17 (Cursor)
+
 - `deployed` **Two public tiers.** Worker version `f893f81e-bfa0-40ea-bfe4-3f2fccdaf1fd`. $500 a month is the group plus two coaching sessions, the Greenhouse, and the live call. $99 a month is the Greenhouse and the live call. On the $99 tier a 1-1 is $249, paid inside the Greenhouse, then booked. The circle pages point at those same two tiers. Worker checkout accepts `tier: community`. A paid session is one row in `gh_session_purchase`. Live prices on Orangery Solutions LLC: Greenhouse `price_1UnkmKDgGcnQf1KlqeSwwioC` (product `prod_VpPb0dE8tpKgwb`), 1-1 `price_1UnkmODgGcnQf1Kl4NXVdLNa` (product `prod_VpPbmGZ2H9vHi7`).
 
 ## 2026-12-17 (Cursor)
