@@ -20,7 +20,7 @@ Log every change that touches pricing, booking, the worker, the database, Greenh
 
 ## 2026-12-17 (Cursor)
 
-- `built in repo` **A support-circle interest badge on orangery.pro.** A badge opens a form for an emotional support group for leaders. Name, email, and an optional note go to `POST /interest`, are stored in D1 `interest`, and email Luke. Existing page copy and group names are unchanged.
+- `deployed` **A support-circle interest badge on orangery.pro.** Worker version `00c37146-4398-4b0c-b6a3-4128df86858e`. A badge opens a form for an emotional support group for leaders. Name, email, and an optional note go to `POST /interest`, are stored in D1 `interest`, and email Luke. Existing page copy and group names are unchanged. A setup check from form-check@example.com was sent and can be ignored.
 
 ## 2026-12-11 (Cursor)
 
