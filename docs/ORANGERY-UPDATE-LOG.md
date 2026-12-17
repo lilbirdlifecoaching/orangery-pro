@@ -18,6 +18,10 @@ Log every change that touches pricing, booking, the worker, the database, Greenh
 
 ---
 
+## 2026-12-17 (Cursor)
+
+- `built in repo` **A support-circle interest badge on orangery.pro.** A badge opens a form for an emotional support group for leaders. Name, email, and an optional note go to `POST /interest`, are stored in D1 `interest`, and email Luke. Existing page copy and group names are unchanged.
+
 ## 2026-12-11 (Cursor)
 
 - `deployed` **The next group call shows its title.** Worker version `44d1acc8-20f2-43e1-81aa-980cabd3f1af`. Members see the workshop title on the Next call card, above the date. The current title is “Orientation and welcome call.” The Title field in the facilitator workshop is what they see.

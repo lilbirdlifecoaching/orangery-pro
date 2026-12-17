@@ -1513,6 +1513,187 @@ footer {
     padding: 22px;
   }
 }
+
+.circle-badge {
+  position: fixed;
+  z-index: 40;
+  right: 22px;
+  bottom: 22px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px 12px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: #121417;
+  color: #fff;
+  font-family: var(--font-body);
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 16px 40px rgba(18, 20, 23, 0.28);
+}
+
+.circle-badge small {
+  display: block;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #f07828;
+}
+
+.circle-badge strong {
+  display: block;
+  font-family: var(--font-display);
+  font-weight: 500;
+  font-size: 16px;
+  letter-spacing: -0.02em;
+}
+
+.circle-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #f07828;
+  box-shadow: 0 0 0 6px rgba(240, 120, 40, 0.18);
+  flex-shrink: 0;
+}
+
+.circle-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(18, 20, 23, 0.55);
+  backdrop-filter: blur(6px);
+}
+
+.circle-layer[hidden] {
+  display: none;
+}
+
+.circle-dialog {
+  position: relative;
+  width: min(460px, 100%);
+  padding: 32px 28px 26px;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 24px 70px rgba(18, 20, 23, 0.28);
+}
+
+.circle-dialog::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 28px;
+  right: 28px;
+  height: 2px;
+  background: #f07828;
+}
+
+.circle-kicker {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #f07828;
+  margin-bottom: 8px;
+}
+
+.circle-dialog h2 {
+  font-family: var(--font-display);
+  font-size: clamp(30px, 4vw, 40px);
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  line-height: 1.08;
+  margin-bottom: 10px;
+}
+
+.circle-dialog h2 em {
+  font-style: italic;
+  color: #f07828;
+}
+
+.circle-lede {
+  color: #5c6570;
+  margin-bottom: 18px;
+}
+
+.circle-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: #f7f8fa;
+  color: #121417;
+  font-size: 20px;
+  cursor: pointer;
+}
+
+.circle-dialog label {
+  display: block;
+  margin: 12px 0 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #5c6570;
+}
+
+.circle-dialog input,
+.circle-dialog textarea {
+  width: 100%;
+  border: 1px solid #e6e8eb;
+  border-radius: 8px;
+  padding: 12px 13px;
+  font: inherit;
+  color: #121417;
+  background: #fff;
+}
+
+.circle-dialog textarea {
+  min-height: 88px;
+  resize: vertical;
+}
+
+.circle-dialog .btn-primary {
+  width: 100%;
+  margin-top: 16px;
+  justify-content: center;
+  cursor: pointer;
+  border: 0;
+  font-family: var(--font-body);
+}
+
+.circle-dialog .btn-primary:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.circle-status {
+  min-height: 1.2em;
+  margin-top: 10px;
+  font-size: 14px;
+  color: #5c6570;
+}
+
+.circle-hp {
+  position: absolute;
+  left: -9999px;
+}
+
+@media (max-width: 560px) {
+  .circle-badge {
+    left: 14px;
+    right: 14px;
+    bottom: 14px;
+  }
+}
 </style>
 </head>
 <body>
@@ -2175,6 +2356,30 @@ footer {
   </footer>
 </div>
 
+<button class="circle-badge" id="circle-open" type="button" aria-haspopup="dialog" aria-controls="circle-dialog">
+  <span class="circle-dot" aria-hidden="true"></span>
+  <span><small>Support circle</small><strong>A room for leaders</strong></span>
+</button>
+<div class="circle-layer" id="circle-layer" hidden>
+  <div class="circle-dialog" id="circle-dialog" role="dialog" aria-modal="true" aria-labelledby="circle-title">
+    <button class="circle-close" id="circle-close" type="button" aria-label="Close">×</button>
+    <p class="circle-kicker">For leaders</p>
+    <h2 id="circle-title">Somewhere to <em>set it down.</em></h2>
+    <p class="circle-lede">An emotional support group for leaders. Not a course. A small circle for the weight you don't put in the team meeting. Leave your name, and Luke will write back.</p>
+    <form id="circle-form">
+      <label class="circle-hp" aria-hidden="true">Leave this empty<input type="text" name="website" tabindex="-1" autocomplete="off"></label>
+      <label for="circle-name">Name</label>
+      <input id="circle-name" name="name" autocomplete="name" required>
+      <label for="circle-email">Email</label>
+      <input id="circle-email" name="email" type="email" autocomplete="email" required>
+      <label for="circle-note">Anything you want him to know</label>
+      <textarea id="circle-note" name="note" maxlength="800"></textarea>
+      <button class="btn-primary" type="submit">I'm interested</button>
+      <p class="circle-status" id="circle-status" role="status"></p>
+    </form>
+  </div>
+</div>
+
 <script src="letters.js"></script>
 <script>
 const observers = document.querySelectorAll(".fade-up");
@@ -2189,6 +2394,59 @@ const fadeObserver = new IntersectionObserver((entries) => {
 }, { threshold: 0.15 });
 
 observers.forEach((node) => fadeObserver.observe(node));
+
+const circleOpen = document.getElementById("circle-open");
+const circleLayer = document.getElementById("circle-layer");
+const circleClose = document.getElementById("circle-close");
+const circleForm = document.getElementById("circle-form");
+function openCircle() {
+  circleLayer.hidden = false;
+  document.body.style.overflow = "hidden";
+  const field = document.getElementById("circle-name");
+  if (field) field.focus();
+}
+function closeCircle() {
+  circleLayer.hidden = true;
+  document.body.style.overflow = "";
+  if (circleOpen) circleOpen.focus();
+}
+if (circleOpen && circleLayer) {
+  circleOpen.addEventListener("click", openCircle);
+  circleClose.addEventListener("click", closeCircle);
+  circleLayer.addEventListener("click", (event) => {
+    if (event.target === circleLayer) closeCircle();
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && !circleLayer.hidden) closeCircle();
+  });
+  circleForm.addEventListener("submit", (event) => {
+    event.preventDefault();
+    const status = document.getElementById("circle-status");
+    const button = circleForm.querySelector("button");
+    const endpoint = document.querySelector('meta[name="orangery-letters-url"]').content.replace(/\/$/, "");
+    button.disabled = true;
+    status.textContent = "Sending…";
+    const data = new FormData(circleForm);
+    fetch(endpoint + "/interest", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: data.get("name"),
+        email: data.get("email"),
+        note: data.get("note"),
+        website: data.get("website")
+      })
+    }).then((res) => res.json().catch(() => ({})).then((body) => {
+      if (!res.ok || !body.ok) throw new Error(body.error || "That didn't send. Try again in a minute.");
+      circleForm.reset();
+      status.textContent = "Luke has it. He'll write to you.";
+    })).catch((error) => {
+      status.textContent = error.message;
+    }).finally(() => {
+      button.disabled = false;
+    });
+  });
+}
 
 const payForm = document.getElementById("coaching-signup");
 if (payForm) {

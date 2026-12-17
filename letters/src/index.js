@@ -38,6 +38,7 @@ export default {
     try {
       if (path === "/ping") return json({ ok: true, service: "orangery-letters" }, 200, request, env);
       if (path === "/subscribe" && method === "POST") return await handleSubscribe(request, env);
+      if (path === "/interest" && method === "POST") return await handleInterest(request, env);
       if (path === "/confirm" && method === "GET") return await handleConfirm(url, env, ctx);
       if (path === "/unsubscribe" && method === "GET") return await handleUnsubscribePage(url, env);
       if (path === "/unsubscribe" && method === "POST") return await handleUnsubscribe(request, url, env);
@@ -275,6 +276,38 @@ function fromAddress(env) {
 }
 
 // ── Subscribe / confirm / unsubscribe ─────────────────────────────────────────
+
+async function handleInterest(request, env) {
+  const body = await request.json().catch(() => ({}));
+  if (clean(body.website, 200)) return json({ ok: true }, 200, request, env);
+  const name = clean(body.name, 80);
+  const email = clean(body.email, 254).toLowerCase();
+  const note = clean(body.note, 800);
+  if (!name) return json({ error: "Add your name." }, 400, request, env);
+  if (!EMAIL_RE.test(email)) return json({ error: "Add a real email." }, 400, request, env);
+
+  const existing = await env.DB.prepare("SELECT emailed_at FROM interest WHERE email = ?").bind(email).first();
+  const recentlyMailed = existing && existing.emailed_at && Date.now() - Date.parse(existing.emailed_at) < 6 * 60 * 60 * 1000;
+  await env.DB.prepare(
+    "INSERT INTO interest (email, name, note, source, created_at) VALUES (?, ?, ?, 'orangery.pro', ?) " +
+    "ON CONFLICT(email) DO UPDATE SET name = excluded.name, note = excluded.note, created_at = excluded.created_at"
+  ).bind(email, name, note || null, nowIso()).run();
+
+  if (recentlyMailed) return json({ ok: true }, 200, request, env);
+  const result = await resendRequest(env, "/emails", {
+    from: fromAddress(env),
+    to: env.REPLY_TO || "lukehaythorpe@orangery.solutions",
+    reply_to: email,
+    subject: "Support circle: " + name,
+    text: name + " (" + email + ") is interested in the leaders' support circle.\n\n" + (note || "No note."),
+    html: "<p><strong>" + escapeHtml(name) + "</strong> is interested in the leaders' support circle.</p><p>" +
+      escapeHtml(email) + "</p><p>" + escapeHtml(note || "No note.") + "</p>"
+  });
+  if (result.ok) {
+    await env.DB.prepare("UPDATE interest SET emailed_at = ? WHERE email = ?").bind(nowIso(), email).run();
+  }
+  return json({ ok: true }, 200, request, env);
+}
 
 async function handleSubscribe(request, env) {
   const { data, isForm } = await readBody(request);
