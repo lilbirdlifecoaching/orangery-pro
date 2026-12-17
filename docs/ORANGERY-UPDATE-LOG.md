@@ -20,7 +20,7 @@ Log every change that touches pricing, booking, the worker, the database, Greenh
 
 ## 2026-12-17 (Cursor)
 
-- `built in repo` **Support circle copy now describes the group in Luke’s words.** The form, the homepage badge, and https://orangery.pro/circle/about/ say the group is for current leadership problems, with no agenda except your highest good, and that Luke works with you in your own sessions and in the group. The Google line names Project Oxygen, which is the study that ranked coaching first. No fee or meeting rhythm is stated. The LinkedIn card headline is now “A leader worth following.”
+- `deployed` **Support circle copy now describes the group in Luke’s words.** The form, the homepage badge, and https://orangery.pro/circle/about/ say the group is for current leadership problems, with no agenda except your highest good, and that Luke works with you in your own sessions and in the group. The Google line names Project Oxygen, which is the study that ranked coaching first. No fee or meeting rhythm is stated. The LinkedIn card headline is now “A leader worth following.”
 
 ## 2026-12-17 (Cursor)
 
