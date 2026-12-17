@@ -20,7 +20,7 @@ Log every change that touches pricing, booking, the worker, the database, Greenh
 
 ## 2026-12-17 (Cursor)
 
-- `built in repo` **The interest form no longer shows prices or sign-up.** https://orangery.pro/circle/ and the homepage badge offer I’m interested and a chemistry call, and name the two ways in without a fee. Prices stay on https://orangery.pro/circle/about/ and on https://orangery.pro/circle/a-leader-worth-following.pdf.
+- `deployed` **The interest form no longer shows prices or sign-up.** https://orangery.pro/circle/ and the homepage badge offer I’m interested and a chemistry call, and name the two ways in without a fee. Prices stay on https://orangery.pro/circle/about/ and on https://orangery.pro/circle/a-leader-worth-following.pdf.
 
 ## 2026-12-17 (Cursor)
 
