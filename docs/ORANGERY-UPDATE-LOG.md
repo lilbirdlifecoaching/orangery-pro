@@ -20,7 +20,7 @@ Log every change that touches pricing, booking, the worker, the database, Greenh
 
 ## 2026-12-17 (Cursor)
 
-- `built in repo` **The two ways in are side-by-side cards.** The interest form and the homepage badge list what each includes, with no fee. The one-pager and https://orangery.pro/circle/a-leader-worth-following.pdf show the same two cards with $500 a month and $99 a month.
+- `deployed` **The two ways in are side-by-side cards.** The interest form and the homepage badge list what each includes, with no fee. The one-pager and https://orangery.pro/circle/a-leader-worth-following.pdf show the same two cards with $500 a month and $99 a month.
 
 ## 2026-12-17 (Cursor)
 
